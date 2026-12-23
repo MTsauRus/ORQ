@@ -1,0 +1,35 @@
+# 장비 1대용. 서버/Kafka/DB는 기존 서버 구성을 사용한다.
+services:
+  agent:
+    image: fluent/fluent-bit:5.2.0
+    environment:
+      OHT_DEVICE_ID: ${OHT_DEVICE_ID:?장비 ID를 지정하세요}
+      OHT_INGEST_HOST: ${OHT_INGEST_HOST:?수집 서버 주소를 지정하세요}
+      OHT_INGEST_PORT: ${OHT_INGEST_PORT:-8080}
+      OHT_AGENT_LOG_LEVEL: ${OHT_AGENT_LOG_LEVEL:-info}
+      # BUF-301 요청 본문 gzip. 비압축은 OHT_AGENT_COMPRESS= (빈 값).
+      OHT_AGENT_COMPRESS: ${OHT_AGENT_COMPRESS-gzip}
+    volumes:
+      - type: bind
+        source: ${OHT_LOGS_DIR:?로그 루트를 지정하세요}
+        target: /logs
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${OHT_AGENT_STATE_DIR:?장비별 상태 경로를 지정하세요}/db
+        target: /fluent-bit/db
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OHT_AGENT_STATE_DIR:?장비별 상태 경로를 지정하세요}/buffer
+        target: /fluent-bit/buffer
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OHT_AGENT_CONFIG:-./fluent-bit/fluent-bit.conf}
+        target: /fluent-bit/etc/fluent-bit.conf
+        read_only: true
+        bind: { create_host_path: false }
+    # 원문이 Docker 로그에 남지 않도록 운영 진단은 HTTP 지표로 확인한다.
+    logging: { driver: none }
+    ports:
+      - "127.0.0.1:${OHT_AGENT_HOST_PORT:-12020}:2020"
+    restart: unless-stopped

@@ -1,0 +1,32 @@
+[package]
+name = "oht-api"
+version = "0.1.0"
+edition = "2021"
+description = "DSH-517 query API: the Spring `api` role (search, detail, context, summary, noise, SSE, health) on ClickHouse HTTP"
+publish = false
+
+[[bin]]
+name = "oht-api"
+path = "src/main.rs"
+
+[dependencies]
+oht-core = { path = "../core" }
+oht-map = { path = "../map" }
+oht-metrics = { path = "../metrics" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+# \p{L} / \p{N} of the legacy token pattern (Java Unicode categories).
+regex = { workspace = true, features = ["unicode-gencat"] }
+futures = { workspace = true }
+# DSH-516 live position consumer (assign, no group commits).
+rdkafka = { workspace = true }
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+form_urlencoded = "1"
+sha2 = { version = "0.10", default-features = false }
+mimalloc = { version = "0.1", default-features = false }

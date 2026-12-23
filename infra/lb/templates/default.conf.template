@@ -1,0 +1,242 @@
+# OPS-804 · 단일 LB 서버 블록 템플릿.
+# 공식 nginx 이미지 entrypoint(20-envsubst-on-templates.sh)가 /etc/nginx/templates/*.template 을
+# /etc/nginx/conf.d/ 로 렌더링한다. compose.lb.yml 이 NGINX_ENVSUBST_FILTER=^OHT_LB_ 를 넣으므로
+# 대문자 OHT_LB_* 환경변수만 치환되고 Nginx 변수($host · $request_method …)는 그대로 남는다.
+# 값이 비어 있으면 치환되지 않은 채 남아 nginx -t 가 실패한다(조용히 기본값으로 뜨지 않음).
+#
+# 분기 요약(같은 경로라도 메서드로 나눈다):
+#   POST /api/v1/logs              → ingest_pool  (A: backend:8080, B: ingest-1/2, C′: S1:18080 S2:18080 — 25-oht-upstreams.sh)
+#   GET  /api/v1/logs?...          → api_pool     (A: backend:8080, B: api, C′: S1:18081 S2:18081 — OPS-821)
+#   GET  /api/v1/logs/summary?...  → api_pool
+#   검색(POST/GET)·상세·앞뒤·노이즈·지도·장비 상태·SSE → api_pool (허용 경로/메서드만)
+#   그 밖의 메서드                  → 405 + Allow, upstream 전달 없음
+#   그 밖의 /api/* · /actuator*     → 404, 화면 HTML 로 대체하지 않음
+#   /healthz                       → Nginx 생존만 200 (backend · Kafka · ClickHouse 상태와 무관)
+#   그 밖의 경로                    → 정적 화면 + SPA fallback
+
+# Docker 내부 DNS. backend 가 재생성돼 IP 가 바뀌면 upstream 의 resolve 가 다시 찾는다(Nginx OSS 1.27.3 이상).
+# 내부 이름만 조회하지만 Docker DNS 는 모르는 이름을 호스트 DNS 로 넘길 수 있다. 외부망 차단은 별도 egress 정책이 맡는다.
+resolver ${OHT_LB_RESOLVER} valid=10s ipv6=off;
+resolver_timeout 5s;
+
+# 메서드 → 고정된 upstream 그룹 이름. 클라이언트가 보낸 Host 등으로 목적지를 고르지 않는다.
+map $request_method $oht_logs_pool {
+    POST    ingest_pool;
+    GET     api_pool;
+    HEAD    api_pool;
+    default "";
+}
+
+map $request_method $oht_summary_pool {
+    GET     api_pool;
+    HEAD    api_pool;
+    default "";
+}
+
+map $request_method $oht_search_pool {
+    GET     api_pool;
+    HEAD    api_pool;
+    POST    api_pool;
+    default "";
+}
+
+map $request_method $oht_search_post_pool {
+    POST    api_pool;
+    default "";
+}
+
+# upstream ingest_pool · api_pool 은 여기 없다. OPS-817 부터 docker-entrypoint.d/25-oht-upstreams.sh 가 기동 때
+# /etc/nginx/conf.d/00-oht-upstreams.conf 로 만든다(OHT_LB_INGEST_UPSTREAMS 에 host:port 를 공백으로 여러 개 →
+# 동일 가중치 round-robin, sticky 없음. 한 대만 적으면 예전과 같다). max_fails · fail_timeout 은 실제 연결 오류 · 타임아웃으로만
+# 판단하는 수동 감지이며 peer 가 하나뿐이면 nginx 가 무시한다. 서비스 이름에만 resolve 가 붙고 IP 리터럴에는 안 붙는다.
+#
+# BUF-312 · OPS-821 · 서버 한 대가 실패했을 때: 각 proxy location 이 include 하는 oht-next-upstream.inc(같은 스크립트가 생성)가
+# 그 요청을 살아 있는 다른 peer 로 한 번 더 보낸다(tries 2 · 첫 시도부터 10s 안). 기본 OHT_LB_NEXT_UPSTREAM=non_idempotent 는
+# 연결 실패와 이미 보낸 POST 의 오류 · 시간 초과(받는 도중 끊김 · 응답 없이 닫힘)를 넘긴다 — 본문은 아래 proxy_request_buffering 으로
+# LB 가 다 받아 두었으므로 Fluent Bit 까지 돌아가지 않는다. 첫 S 가 이미 Kafka 에 썼다면 중복이 생길 수 있고 끝(identity)에서 접는다.
+# connect 는 연결을 못 맺은 요청만(BUF-313), off 는 예전처럼 바로 502. 어느 값이든 503 · 4xx 는 넘기지 않는다.
+# 죽은 peer 는 위 max_fails 로 fail_timeout 동안 빠지고(배치 C′ 는 0 = 빼지 않음), nginx OSS 에는 능동 health check 가 없다.
+
+# QA-916 · 동시 연결 수 지표. 같은 네트워크 이름공간의 lb-metrics 사이드카만 읽는다. 호스트 포트로 내보내지 않는다.
+server {
+    listen 127.0.0.1:8081;
+    access_log off;
+    location = /stub_status {
+        stub_status;
+        allow 127.0.0.1;
+        deny all;
+    }
+    # OPS-821 · 능동 상태 검사 · reload 비용 지표(docker-entrypoint.d/35-oht-healthcheck.sh 가 1 초마다 쓰는 파일). lb-metrics 가 긁는다.
+    # 검사를 끄거나 스크립트를 마운트하지 않은 compose 에서는 파일이 없어 "꺼짐" 한 줄을 돌려준다(사이드카 경고 방지).
+    location = /oht-lb-hc/metrics {
+        root /run/oht-lb-hc;
+        default_type text/plain;
+        try_files /metrics.prom @oht_lb_hc_off;
+        allow 127.0.0.1;
+        deny all;
+    }
+    location @oht_lb_hc_off {
+        default_type text/plain;
+        return 200 "# TYPE oht_lb_hc_enabled gauge\noht_lb_hc_enabled 0\n";
+    }
+}
+
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Spring oht.ingest.max-body-bytes(8 MiB = 8,388,608 byte)와 같다. 넘으면 upstream 전달 없이 413.
+    client_max_body_size 8m;
+    client_body_timeout ${OHT_LB_CLIENT_BODY_TIMEOUT};
+    # 본문이 이 크기를 넘으면 client_body_temp_path 에 임시 파일로 쓴다(기본 16k). 차량 gzip 본문은 평균 약 160 KB 라
+    # 기본값이면 거의 모든 요청이 파일을 거친다(QA-916 rt1000-1103: Windows bind mount 경로가 G→LB 후보 병목).
+    # nginx 는 Content-Length 가 더 작으면 그만큼만 잡으므로 동시 요청 × 512k 가 아니라 실제 본문 합만큼 쓴다.
+    client_body_buffer_size 512k;
+
+    # 뒤쪽 연결도 HTTP/1.1 keepalive 로 재사용한다. Connection 헤더를 비워야 upstream 연결이 캐시된다.
+    # proxy_set_header 는 location 에서 하나라도 쓰면 여기 값이 모두 사라지므로 server 에만 둔다.
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+    proxy_connect_timeout ${OHT_LB_PROXY_CONNECT_TIMEOUT};
+    proxy_send_timeout    ${OHT_LB_PROXY_SEND_TIMEOUT};
+    proxy_read_timeout    ${OHT_LB_PROXY_READ_TIMEOUT};
+
+    # 본문을 다 받은 뒤 upstream 에 보낸다(느린 차량이 ingest 를 오래 붙잡지 않게). 버퍼는 내구성 큐가 아니다.
+    # OPS-821: 끄지(스트리밍) 않는다 — 받아 둔 본문이 있어야 실패한 요청을 다른 S 로 다시 보낼 수 있다(proxy_next_upstream).
+    proxy_request_buffering on;
+    # upstream 의 400/413/415/503(+Retry-After) 응답을 가로채지 않고 그대로 전달한다.
+    proxy_intercept_errors off;
+
+    # LB 가 직접 만든 오류만 JSON 으로 바꾼다. 본문 모양은 Spring 오류와 같다고 보장하지 않으며 상태 코드로 구별한다.
+    error_page 413 @lb_413;
+    error_page 502 @lb_502;
+    error_page 504 @lb_504;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # 수집(POST)과 조회(GET)가 같은 경로를 쓴다. proxy_pass 에 URI 를 붙이지 않아 원래 경로 · 쿼리를 그대로 보낸다.
+    location = /api/v1/logs {
+        default_type application/json;
+        if ($oht_logs_pool = "") {
+            add_header Allow "GET, HEAD, POST" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        # 실패한 요청은 LB 가 받아 둔 본문으로 살아 있는 다른 peer 에 한 번 더 보낸다(OPS-821, 위 설명 · OHT_LB_NEXT_UPSTREAM).
+        # 그래도 실패하면 502/504 → agent 가 같은 identity 로 재전송. 같은 location 의 GET 도 같다.
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_logs_pool;
+    }
+
+    location = /api/v1/logs/summary {
+        default_type application/json;
+        if ($oht_summary_pool = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_summary_pool;
+    }
+
+    location = /api/v1/logs/search {
+        default_type application/json;
+        if ($oht_search_pool = "") {
+            add_header Allow "GET, HEAD, POST" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_search_pool;
+    }
+
+    location ~ ^/api/v1/logs/(failures/search|search/legacy|search/stats|failures/search/stats)$ {
+        default_type application/json;
+        if ($oht_search_post_pool = "") {
+            add_header Allow "POST" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_search_post_pool;
+    }
+
+    # DSH-505 장비 목록 · 상태(devices · devices/summary) · DSH-527 기기 부품 상태(devices/ID/parts)도 같은 조회 GET이다.
+    # FIX-1111 실시간 위치 폴링(live/poll, 화면 기본 — SSE 대신 1초마다)도 상태 없는 조회 GET이라 api_pool 에 나눠 보낸다.
+    location ~ ^/api/v1/(logs/(detail|context|noise)|map|map3d|live/poll|devices(/summary|/[A-Za-z0-9][A-Za-z0-9._-]*/parts)?)$ {
+        default_type application/json;
+        if ($oht_summary_pool = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_summary_pool;
+    }
+
+    location = /api/v1/logs/stream {
+        if ($oht_summary_pool = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        # Spring의 poll/heartbeat를 즉시 전달한다. 일반 조회의 시간·메모리 한도는 유지한다.
+        proxy_buffering off;
+        proxy_cache off;
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_summary_pool;
+    }
+
+    # DSH-516 실시간 위치. stream 은 SSE(하트비트 2 s < proxy_read_timeout 30 s), snapshot 은 큰 JSON(gzip)이라 둘 다 버퍼링하지 않는다.
+    location ~ ^/api/v1/live/(snapshot|stream)$ {
+        if ($oht_summary_pool = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"lb"}\n';
+        }
+        proxy_buffering off;
+        proxy_cache off;
+        # DSH-530 SSE(text/event-stream)도 gzip — 버퍼링을 끈 프록시는 api 가 보낸 조각마다 flush 하고 gzip 도 그때 동기 flush 해
+        # 200 ms delta · 2 s 하트비트가 늦지 않는다(측정은 DSH-530 result). snapshot(JSON)은 원래 gzip.
+        gzip on;
+        gzip_types text/event-stream application/json;
+        gzip_min_length 0;
+        include /etc/nginx/conf.d/oht-next-upstream.inc;
+        proxy_pass http://$oht_summary_pool;
+    }
+
+    # 위의 정확한 정규식 allowlist 외에는 화면 HTML 200 대신 404.
+    location /api/ {
+        default_type application/json;
+        return 404 '{"error":"not_found","source":"lb"}\n';
+    }
+
+    # 관리 endpoint 는 LB 공용 진입점에 열지 않는다. 내부에서 backend 에 직접 확인한다.
+    location ^~ /actuator {
+        default_type application/json;
+        return 404 '{"error":"not_found","source":"lb"}\n';
+    }
+
+    location @lb_413 {
+        default_type application/json;
+        return 413 '{"error":"payload_too_large","source":"lb"}\n';
+    }
+
+    location @lb_502 {
+        default_type application/json;
+        return 502 '{"error":"bad_gateway","source":"lb"}\n';
+    }
+
+    location @lb_504 {
+        default_type application/json;
+        return 504 '{"error":"gateway_timeout","source":"lb"}\n';
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

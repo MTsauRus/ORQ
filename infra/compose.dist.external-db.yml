@@ -1,0 +1,30 @@
+# 같은 Docker 호스트의 독립 DB 연결용 overlay. base compose.dist.yml 뒤에 지정한다.
+# --profile app --profile kafka 로 실행한다. clickhouse profile은 켜지 않는다.
+# 다른 PC DB는 이 overlay 대신 base의 OHT_DIST_CLICKHOUSE_URL=LAN URL을 사용한다.
+services:
+  # profile을 실수로 켜도 같은 볼륨을 두 DB가 동시에 열지 않게 한다.
+  clickhouse:
+    scale: 0
+  store:
+    environment:
+      OHT_STORE_CLICKHOUSE_URL: http://oht-db:8123
+    depends_on: !override
+      kafka: { condition: service_healthy, required: false }
+    networks: [default, db]
+  store-2:
+    # OPS-817 · 두 번째 샤드 store 도 같은 oht-db-net 의 ClickHouse 로.
+    environment:
+      OHT_STORE_CLICKHOUSE_URL: http://oht-db:8123
+    depends_on: !override
+      kafka: { condition: service_healthy, required: false }
+    networks: [default, db]
+  api:
+    environment:
+      OHT_STORE_CLICKHOUSE_URL: http://oht-db:8123
+    depends_on: !reset {}
+    networks: [default, db]
+
+networks:
+  db:
+    external: true
+    name: ${OHT_DB_NETWORK:-oht-db-net}

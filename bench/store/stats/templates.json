@@ -1,0 +1,916 @@
+[ {
+  "key" : "P4",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}])",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}])",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "device_id0" : "OHT-PLACEHOLDER-000",
+    "device_id1" : "OHT-PLACEHOLDER-001",
+    "device_id2" : "OHT-PLACEHOLDER-002",
+    "device_id3" : "OHT-PLACEHOLDER-003",
+    "device_id4" : "OHT-PLACEHOLDER-004",
+    "device_id5" : "OHT-PLACEHOLDER-005",
+    "device_id6" : "OHT-PLACEHOLDER-006",
+    "device_id7" : "OHT-PLACEHOLDER-007",
+    "device_id8" : "OHT-PLACEHOLDER-008",
+    "device_id9" : "OHT-PLACEHOLDER-009",
+    "device_id10" : "OHT-PLACEHOLDER-010",
+    "device_id11" : "OHT-PLACEHOLDER-011",
+    "device_id12" : "OHT-PLACEHOLDER-012",
+    "device_id13" : "OHT-PLACEHOLDER-013",
+    "device_id14" : "OHT-PLACEHOLDER-014",
+    "device_id15" : "OHT-PLACEHOLDER-015",
+    "device_id16" : "OHT-PLACEHOLDER-016",
+    "device_id17" : "OHT-PLACEHOLDER-017",
+    "device_id18" : "OHT-PLACEHOLDER-018",
+    "device_id19" : "OHT-PLACEHOLDER-019",
+    "device_id20" : "OHT-PLACEHOLDER-020",
+    "device_id21" : "OHT-PLACEHOLDER-021",
+    "device_id22" : "OHT-PLACEHOLDER-022",
+    "device_id23" : "OHT-PLACEHOLDER-023",
+    "device_id24" : "OHT-PLACEHOLDER-024",
+    "device_id25" : "OHT-PLACEHOLDER-025",
+    "device_id26" : "OHT-PLACEHOLDER-026",
+    "device_id27" : "OHT-PLACEHOLDER-027",
+    "device_id28" : "OHT-PLACEHOLDER-028",
+    "device_id29" : "OHT-PLACEHOLDER-029",
+    "device_id30" : "OHT-PLACEHOLDER-030",
+    "device_id31" : "OHT-PLACEHOLDER-031",
+    "device_id32" : "OHT-PLACEHOLDER-032",
+    "device_id33" : "OHT-PLACEHOLDER-033",
+    "device_id34" : "OHT-PLACEHOLDER-034",
+    "device_id35" : "OHT-PLACEHOLDER-035",
+    "device_id36" : "OHT-PLACEHOLDER-036",
+    "device_id37" : "OHT-PLACEHOLDER-037",
+    "device_id38" : "OHT-PLACEHOLDER-038",
+    "device_id39" : "OHT-PLACEHOLDER-039",
+    "device_id40" : "OHT-PLACEHOLDER-040",
+    "device_id41" : "OHT-PLACEHOLDER-041",
+    "device_id42" : "OHT-PLACEHOLDER-042",
+    "device_id43" : "OHT-PLACEHOLDER-043",
+    "device_id44" : "OHT-PLACEHOLDER-044",
+    "device_id45" : "OHT-PLACEHOLDER-045",
+    "device_id46" : "OHT-PLACEHOLDER-046",
+    "device_id47" : "OHT-PLACEHOLDER-047",
+    "device_id48" : "OHT-PLACEHOLDER-048",
+    "device_id49" : "OHT-PLACEHOLDER-049",
+    "device_id50" : "OHT-PLACEHOLDER-050",
+    "device_id51" : "OHT-PLACEHOLDER-051",
+    "device_id52" : "OHT-PLACEHOLDER-052",
+    "device_id53" : "OHT-PLACEHOLDER-053",
+    "device_id54" : "OHT-PLACEHOLDER-054",
+    "device_id55" : "OHT-PLACEHOLDER-055",
+    "device_id56" : "OHT-PLACEHOLDER-056",
+    "device_id57" : "OHT-PLACEHOLDER-057",
+    "device_id58" : "OHT-PLACEHOLDER-058",
+    "device_id59" : "OHT-PLACEHOLDER-059",
+    "device_id60" : "OHT-PLACEHOLDER-060",
+    "device_id61" : "OHT-PLACEHOLDER-061",
+    "device_id62" : "OHT-PLACEHOLDER-062",
+    "device_id63" : "OHT-PLACEHOLDER-063",
+    "device_id64" : "OHT-PLACEHOLDER-064",
+    "device_id65" : "OHT-PLACEHOLDER-065",
+    "device_id66" : "OHT-PLACEHOLDER-066",
+    "device_id67" : "OHT-PLACEHOLDER-067",
+    "device_id68" : "OHT-PLACEHOLDER-068",
+    "device_id69" : "OHT-PLACEHOLDER-069",
+    "device_id70" : "OHT-PLACEHOLDER-070",
+    "device_id71" : "OHT-PLACEHOLDER-071",
+    "device_id72" : "OHT-PLACEHOLDER-072",
+    "device_id73" : "OHT-PLACEHOLDER-073",
+    "device_id74" : "OHT-PLACEHOLDER-074",
+    "device_id75" : "OHT-PLACEHOLDER-075",
+    "device_id76" : "OHT-PLACEHOLDER-076",
+    "device_id77" : "OHT-PLACEHOLDER-077",
+    "device_id78" : "OHT-PLACEHOLDER-078",
+    "device_id79" : "OHT-PLACEHOLDER-079",
+    "device_id80" : "OHT-PLACEHOLDER-080",
+    "device_id81" : "OHT-PLACEHOLDER-081",
+    "device_id82" : "OHT-PLACEHOLDER-082",
+    "device_id83" : "OHT-PLACEHOLDER-083",
+    "device_id84" : "OHT-PLACEHOLDER-084",
+    "device_id85" : "OHT-PLACEHOLDER-085",
+    "device_id86" : "OHT-PLACEHOLDER-086",
+    "device_id87" : "OHT-PLACEHOLDER-087",
+    "device_id88" : "OHT-PLACEHOLDER-088",
+    "device_id89" : "OHT-PLACEHOLDER-089",
+    "device_id90" : "OHT-PLACEHOLDER-090",
+    "device_id91" : "OHT-PLACEHOLDER-091",
+    "device_id92" : "OHT-PLACEHOLDER-092",
+    "device_id93" : "OHT-PLACEHOLDER-093",
+    "device_id94" : "OHT-PLACEHOLDER-094",
+    "device_id95" : "OHT-PLACEHOLDER-095",
+    "device_id96" : "OHT-PLACEHOLDER-096",
+    "device_id97" : "OHT-PLACEHOLDER-097",
+    "device_id98" : "OHT-PLACEHOLDER-098",
+    "device_id99" : "OHT-PLACEHOLDER-099",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "device_id0" : "String",
+    "device_id1" : "String",
+    "device_id10" : "String",
+    "device_id11" : "String",
+    "device_id12" : "String",
+    "device_id13" : "String",
+    "device_id14" : "String",
+    "device_id15" : "String",
+    "device_id16" : "String",
+    "device_id17" : "String",
+    "device_id18" : "String",
+    "device_id19" : "String",
+    "device_id2" : "String",
+    "device_id20" : "String",
+    "device_id21" : "String",
+    "device_id22" : "String",
+    "device_id23" : "String",
+    "device_id24" : "String",
+    "device_id25" : "String",
+    "device_id26" : "String",
+    "device_id27" : "String",
+    "device_id28" : "String",
+    "device_id29" : "String",
+    "device_id3" : "String",
+    "device_id30" : "String",
+    "device_id31" : "String",
+    "device_id32" : "String",
+    "device_id33" : "String",
+    "device_id34" : "String",
+    "device_id35" : "String",
+    "device_id36" : "String",
+    "device_id37" : "String",
+    "device_id38" : "String",
+    "device_id39" : "String",
+    "device_id4" : "String",
+    "device_id40" : "String",
+    "device_id41" : "String",
+    "device_id42" : "String",
+    "device_id43" : "String",
+    "device_id44" : "String",
+    "device_id45" : "String",
+    "device_id46" : "String",
+    "device_id47" : "String",
+    "device_id48" : "String",
+    "device_id49" : "String",
+    "device_id5" : "String",
+    "device_id50" : "String",
+    "device_id51" : "String",
+    "device_id52" : "String",
+    "device_id53" : "String",
+    "device_id54" : "String",
+    "device_id55" : "String",
+    "device_id56" : "String",
+    "device_id57" : "String",
+    "device_id58" : "String",
+    "device_id59" : "String",
+    "device_id6" : "String",
+    "device_id60" : "String",
+    "device_id61" : "String",
+    "device_id62" : "String",
+    "device_id63" : "String",
+    "device_id64" : "String",
+    "device_id65" : "String",
+    "device_id66" : "String",
+    "device_id67" : "String",
+    "device_id68" : "String",
+    "device_id69" : "String",
+    "device_id7" : "String",
+    "device_id70" : "String",
+    "device_id71" : "String",
+    "device_id72" : "String",
+    "device_id73" : "String",
+    "device_id74" : "String",
+    "device_id75" : "String",
+    "device_id76" : "String",
+    "device_id77" : "String",
+    "device_id78" : "String",
+    "device_id79" : "String",
+    "device_id8" : "String",
+    "device_id80" : "String",
+    "device_id81" : "String",
+    "device_id82" : "String",
+    "device_id83" : "String",
+    "device_id84" : "String",
+    "device_id85" : "String",
+    "device_id86" : "String",
+    "device_id87" : "String",
+    "device_id88" : "String",
+    "device_id89" : "String",
+    "device_id9" : "String",
+    "device_id90" : "String",
+    "device_id91" : "String",
+    "device_id92" : "String",
+    "device_id93" : "String",
+    "device_id94" : "String",
+    "device_id95" : "String",
+    "device_id96" : "String",
+    "device_id97" : "String",
+    "device_id98" : "String",
+    "device_id99" : "String",
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P1",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P6a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1)",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1)",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P6b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND is_error = 1) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND is_error = 1)",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND is_error = 1) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND is_error = 1) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND is_error = 1)",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "level0" : "ERROR",
+    "level1" : "FATAL",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "level0" : "String",
+    "level1" : "String",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P7a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}])",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}])",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "level0" : "WARN",
+    "level1" : "ERROR",
+    "grp0" : "ALM",
+    "grp1" : "TRF",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "grp0" : "String",
+    "grp1" : "String",
+    "level0" : "String",
+    "level1" : "String",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P9a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "text" : "%PLACEHOLDER%",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "text" : "String",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P8a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "text" : "%PLACEHOLDER%",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "text" : "String",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P10a:held_ms",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "value0" : 1.0,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64",
+    "value0" : "Float64"
+  }
+}, {
+  "key" : "P10a:speed",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "value0" : 1.0,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64",
+    "value0" : "Float64"
+  }
+}, {
+  "key" : "P11a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none')",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none')",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P12a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, grouping(failure_reason) AS g_reason, failure_reason, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket), (failure_reason))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket",
+    "reason" : "SELECT failure_reason, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY failure_reason"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P13a",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P13c",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "text" : "%PLACEHOLDER%",
+    "stats_bucket_s" : 60
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "text" : "String",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P5",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}])",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}]) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND device_id IN [{device_id0:String},{device_id1:String},{device_id2:String},{device_id3:String},{device_id4:String},{device_id5:String},{device_id6:String},{device_id7:String},{device_id8:String},{device_id9:String},{device_id10:String},{device_id11:String},{device_id12:String},{device_id13:String},{device_id14:String},{device_id15:String},{device_id16:String},{device_id17:String},{device_id18:String},{device_id19:String},{device_id20:String},{device_id21:String},{device_id22:String},{device_id23:String},{device_id24:String},{device_id25:String},{device_id26:String},{device_id27:String},{device_id28:String},{device_id29:String},{device_id30:String},{device_id31:String},{device_id32:String},{device_id33:String},{device_id34:String},{device_id35:String},{device_id36:String},{device_id37:String},{device_id38:String},{device_id39:String},{device_id40:String},{device_id41:String},{device_id42:String},{device_id43:String},{device_id44:String},{device_id45:String},{device_id46:String},{device_id47:String},{device_id48:String},{device_id49:String},{device_id50:String},{device_id51:String},{device_id52:String},{device_id53:String},{device_id54:String},{device_id55:String},{device_id56:String},{device_id57:String},{device_id58:String},{device_id59:String},{device_id60:String},{device_id61:String},{device_id62:String},{device_id63:String},{device_id64:String},{device_id65:String},{device_id66:String},{device_id67:String},{device_id68:String},{device_id69:String},{device_id70:String},{device_id71:String},{device_id72:String},{device_id73:String},{device_id74:String},{device_id75:String},{device_id76:String},{device_id77:String},{device_id78:String},{device_id79:String},{device_id80:String},{device_id81:String},{device_id82:String},{device_id83:String},{device_id84:String},{device_id85:String},{device_id86:String},{device_id87:String},{device_id88:String},{device_id89:String},{device_id90:String},{device_id91:String},{device_id92:String},{device_id93:String},{device_id94:String},{device_id95:String},{device_id96:String},{device_id97:String},{device_id98:String},{device_id99:String}])",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "device_id0" : "OHT-PLACEHOLDER-000",
+    "device_id1" : "OHT-PLACEHOLDER-001",
+    "device_id2" : "OHT-PLACEHOLDER-002",
+    "device_id3" : "OHT-PLACEHOLDER-003",
+    "device_id4" : "OHT-PLACEHOLDER-004",
+    "device_id5" : "OHT-PLACEHOLDER-005",
+    "device_id6" : "OHT-PLACEHOLDER-006",
+    "device_id7" : "OHT-PLACEHOLDER-007",
+    "device_id8" : "OHT-PLACEHOLDER-008",
+    "device_id9" : "OHT-PLACEHOLDER-009",
+    "device_id10" : "OHT-PLACEHOLDER-010",
+    "device_id11" : "OHT-PLACEHOLDER-011",
+    "device_id12" : "OHT-PLACEHOLDER-012",
+    "device_id13" : "OHT-PLACEHOLDER-013",
+    "device_id14" : "OHT-PLACEHOLDER-014",
+    "device_id15" : "OHT-PLACEHOLDER-015",
+    "device_id16" : "OHT-PLACEHOLDER-016",
+    "device_id17" : "OHT-PLACEHOLDER-017",
+    "device_id18" : "OHT-PLACEHOLDER-018",
+    "device_id19" : "OHT-PLACEHOLDER-019",
+    "device_id20" : "OHT-PLACEHOLDER-020",
+    "device_id21" : "OHT-PLACEHOLDER-021",
+    "device_id22" : "OHT-PLACEHOLDER-022",
+    "device_id23" : "OHT-PLACEHOLDER-023",
+    "device_id24" : "OHT-PLACEHOLDER-024",
+    "device_id25" : "OHT-PLACEHOLDER-025",
+    "device_id26" : "OHT-PLACEHOLDER-026",
+    "device_id27" : "OHT-PLACEHOLDER-027",
+    "device_id28" : "OHT-PLACEHOLDER-028",
+    "device_id29" : "OHT-PLACEHOLDER-029",
+    "device_id30" : "OHT-PLACEHOLDER-030",
+    "device_id31" : "OHT-PLACEHOLDER-031",
+    "device_id32" : "OHT-PLACEHOLDER-032",
+    "device_id33" : "OHT-PLACEHOLDER-033",
+    "device_id34" : "OHT-PLACEHOLDER-034",
+    "device_id35" : "OHT-PLACEHOLDER-035",
+    "device_id36" : "OHT-PLACEHOLDER-036",
+    "device_id37" : "OHT-PLACEHOLDER-037",
+    "device_id38" : "OHT-PLACEHOLDER-038",
+    "device_id39" : "OHT-PLACEHOLDER-039",
+    "device_id40" : "OHT-PLACEHOLDER-040",
+    "device_id41" : "OHT-PLACEHOLDER-041",
+    "device_id42" : "OHT-PLACEHOLDER-042",
+    "device_id43" : "OHT-PLACEHOLDER-043",
+    "device_id44" : "OHT-PLACEHOLDER-044",
+    "device_id45" : "OHT-PLACEHOLDER-045",
+    "device_id46" : "OHT-PLACEHOLDER-046",
+    "device_id47" : "OHT-PLACEHOLDER-047",
+    "device_id48" : "OHT-PLACEHOLDER-048",
+    "device_id49" : "OHT-PLACEHOLDER-049",
+    "device_id50" : "OHT-PLACEHOLDER-050",
+    "device_id51" : "OHT-PLACEHOLDER-051",
+    "device_id52" : "OHT-PLACEHOLDER-052",
+    "device_id53" : "OHT-PLACEHOLDER-053",
+    "device_id54" : "OHT-PLACEHOLDER-054",
+    "device_id55" : "OHT-PLACEHOLDER-055",
+    "device_id56" : "OHT-PLACEHOLDER-056",
+    "device_id57" : "OHT-PLACEHOLDER-057",
+    "device_id58" : "OHT-PLACEHOLDER-058",
+    "device_id59" : "OHT-PLACEHOLDER-059",
+    "device_id60" : "OHT-PLACEHOLDER-060",
+    "device_id61" : "OHT-PLACEHOLDER-061",
+    "device_id62" : "OHT-PLACEHOLDER-062",
+    "device_id63" : "OHT-PLACEHOLDER-063",
+    "device_id64" : "OHT-PLACEHOLDER-064",
+    "device_id65" : "OHT-PLACEHOLDER-065",
+    "device_id66" : "OHT-PLACEHOLDER-066",
+    "device_id67" : "OHT-PLACEHOLDER-067",
+    "device_id68" : "OHT-PLACEHOLDER-068",
+    "device_id69" : "OHT-PLACEHOLDER-069",
+    "device_id70" : "OHT-PLACEHOLDER-070",
+    "device_id71" : "OHT-PLACEHOLDER-071",
+    "device_id72" : "OHT-PLACEHOLDER-072",
+    "device_id73" : "OHT-PLACEHOLDER-073",
+    "device_id74" : "OHT-PLACEHOLDER-074",
+    "device_id75" : "OHT-PLACEHOLDER-075",
+    "device_id76" : "OHT-PLACEHOLDER-076",
+    "device_id77" : "OHT-PLACEHOLDER-077",
+    "device_id78" : "OHT-PLACEHOLDER-078",
+    "device_id79" : "OHT-PLACEHOLDER-079",
+    "device_id80" : "OHT-PLACEHOLDER-080",
+    "device_id81" : "OHT-PLACEHOLDER-081",
+    "device_id82" : "OHT-PLACEHOLDER-082",
+    "device_id83" : "OHT-PLACEHOLDER-083",
+    "device_id84" : "OHT-PLACEHOLDER-084",
+    "device_id85" : "OHT-PLACEHOLDER-085",
+    "device_id86" : "OHT-PLACEHOLDER-086",
+    "device_id87" : "OHT-PLACEHOLDER-087",
+    "device_id88" : "OHT-PLACEHOLDER-088",
+    "device_id89" : "OHT-PLACEHOLDER-089",
+    "device_id90" : "OHT-PLACEHOLDER-090",
+    "device_id91" : "OHT-PLACEHOLDER-091",
+    "device_id92" : "OHT-PLACEHOLDER-092",
+    "device_id93" : "OHT-PLACEHOLDER-093",
+    "device_id94" : "OHT-PLACEHOLDER-094",
+    "device_id95" : "OHT-PLACEHOLDER-095",
+    "device_id96" : "OHT-PLACEHOLDER-096",
+    "device_id97" : "OHT-PLACEHOLDER-097",
+    "device_id98" : "OHT-PLACEHOLDER-098",
+    "device_id99" : "OHT-PLACEHOLDER-099",
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "device_id0" : "String",
+    "device_id1" : "String",
+    "device_id10" : "String",
+    "device_id11" : "String",
+    "device_id12" : "String",
+    "device_id13" : "String",
+    "device_id14" : "String",
+    "device_id15" : "String",
+    "device_id16" : "String",
+    "device_id17" : "String",
+    "device_id18" : "String",
+    "device_id19" : "String",
+    "device_id2" : "String",
+    "device_id20" : "String",
+    "device_id21" : "String",
+    "device_id22" : "String",
+    "device_id23" : "String",
+    "device_id24" : "String",
+    "device_id25" : "String",
+    "device_id26" : "String",
+    "device_id27" : "String",
+    "device_id28" : "String",
+    "device_id29" : "String",
+    "device_id3" : "String",
+    "device_id30" : "String",
+    "device_id31" : "String",
+    "device_id32" : "String",
+    "device_id33" : "String",
+    "device_id34" : "String",
+    "device_id35" : "String",
+    "device_id36" : "String",
+    "device_id37" : "String",
+    "device_id38" : "String",
+    "device_id39" : "String",
+    "device_id4" : "String",
+    "device_id40" : "String",
+    "device_id41" : "String",
+    "device_id42" : "String",
+    "device_id43" : "String",
+    "device_id44" : "String",
+    "device_id45" : "String",
+    "device_id46" : "String",
+    "device_id47" : "String",
+    "device_id48" : "String",
+    "device_id49" : "String",
+    "device_id5" : "String",
+    "device_id50" : "String",
+    "device_id51" : "String",
+    "device_id52" : "String",
+    "device_id53" : "String",
+    "device_id54" : "String",
+    "device_id55" : "String",
+    "device_id56" : "String",
+    "device_id57" : "String",
+    "device_id58" : "String",
+    "device_id59" : "String",
+    "device_id6" : "String",
+    "device_id60" : "String",
+    "device_id61" : "String",
+    "device_id62" : "String",
+    "device_id63" : "String",
+    "device_id64" : "String",
+    "device_id65" : "String",
+    "device_id66" : "String",
+    "device_id67" : "String",
+    "device_id68" : "String",
+    "device_id69" : "String",
+    "device_id7" : "String",
+    "device_id70" : "String",
+    "device_id71" : "String",
+    "device_id72" : "String",
+    "device_id73" : "String",
+    "device_id74" : "String",
+    "device_id75" : "String",
+    "device_id76" : "String",
+    "device_id77" : "String",
+    "device_id78" : "String",
+    "device_id79" : "String",
+    "device_id8" : "String",
+    "device_id80" : "String",
+    "device_id81" : "String",
+    "device_id82" : "String",
+    "device_id83" : "String",
+    "device_id84" : "String",
+    "device_id85" : "String",
+    "device_id86" : "String",
+    "device_id87" : "String",
+    "device_id88" : "String",
+    "device_id89" : "String",
+    "device_id9" : "String",
+    "device_id90" : "String",
+    "device_id91" : "String",
+    "device_id92" : "String",
+    "device_id93" : "String",
+    "device_id94" : "String",
+    "device_id95" : "String",
+    "device_id96" : "String",
+    "device_id97" : "String",
+    "device_id98" : "String",
+    "device_id99" : "String",
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P6c",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1)",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND is_error = 1)",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P7b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}])",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}]) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND level IN [{level0:String},{level1:String}] AND grp IN [{grp0:String},{grp1:String}])",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "level0" : "WARN",
+    "level1" : "ERROR",
+    "grp0" : "ALM",
+    "grp1" : "TRF",
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "grp0" : "String",
+    "grp1" : "String",
+    "level0" : "String",
+    "level1" : "String",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P9b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "text" : "%PLACEHOLDER%",
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "text" : "String",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P8b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND search_text LIKE {text:String})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "text" : "%PLACEHOLDER%",
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "text" : "String",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P10b:held_ms",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`held_ms`, 'Int64')), toFloat64(dynamicElement(data.`held_ms`, 'UInt64')), dynamicElement(data.`held_ms`, 'Float64')) >= {value0:Float64})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "value0" : 1.0,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64",
+    "value0" : "Float64"
+  }
+}, {
+  "key" : "P10b:speed",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64})",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64}) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND coalesce(toFloat64(dynamicElement(data.`speed`, 'Int64')), toFloat64(dynamicElement(data.`speed`, 'UInt64')), dynamicElement(data.`speed`, 'Float64')) >= {value0:Float64})",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "value0" : 1.0,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64",
+    "value0" : "Float64"
+  }
+}, {
+  "key" : "P11b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none')",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none') GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND noise_class = 'none')",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P2",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P12b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, grouping(failure_reason) AS g_reason, failure_reason, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket), (failure_reason))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket",
+    "reason" : "SELECT failure_reason, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY failure_reason"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, failure_reason, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND JSONExtractString(failure_data, 'gate') = 'blocked', 'repeat', 'none') AS noise_class FROM log_failures WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P13b",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 900
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+}, {
+  "key" : "P3",
+  "sql_A" : "SELECT grouping(device_id) AS g_device, grouping(stats_bucket) AS g_bucket, device_id, toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY GROUPING SETS ((), (device_id), (stats_bucket))",
+  "sql_B" : {
+    "total" : "SELECT count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+    "device" : "SELECT device_id, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY device_id",
+    "bucket" : "SELECT toUnixTimestamp(stats_bucket) * 1000 AS bucket_ms, count() AS total, countIf(is_error = 1) AS errors, toUnixTimestamp64Milli(maxIf(event_time, is_error = 1)) AS last_error_ms FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 FINAL WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')) GROUP BY stats_bucket"
+  },
+  "sql_physical" : "SELECT count() AS physical FROM (SELECT device_id, event_time, is_error, toStartOfInterval(event_time, INTERVAL {stats_bucket_s:UInt32} SECOND) AS stats_bucket, multiIf(parse_status != 'VALID', 'none', level = 'DEBUG' AND (event_group, event_name) IN (('DEV', 'LOOP_STATS'), ('POS', 'TAG_ADJUST'), ('MOT', 'RUN_SAMPLE'), ('POS', 'TAG_READ'), ('COM', 'UNIT_REPORT'), ('POS', 'COORD'), ('COM', 'LINK_STATE'), ('POS', 'OFFSET_CALC'), ('COM', 'LINK_METRIC'), ('TRF', 'LIFT_SAMPLE')), 'periodic', level = 'WARN' AND event_group = 'MOT' AND event_name = 'GATE_CHECK' AND dynamicElement(data.`gate`, 'String') = 'blocked', 'repeat', 'none') AS noise_class FROM logs_v2 WHERE event_time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND event_time < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))",
+  "params" : {
+    "from" : 1893456000000,
+    "to" : 1893459600000,
+    "stats_bucket_s" : 3600
+  },
+  "param_types" : {
+    "from" : "Int64",
+    "stats_bucket_s" : "UInt32",
+    "to" : "Int64"
+  }
+} ]

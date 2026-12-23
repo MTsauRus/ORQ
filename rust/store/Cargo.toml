@@ -1,0 +1,24 @@
+[package]
+name = "oht-store"
+version = "0.1.0"
+edition = "2021"
+description = "SRV-213 store worker: Kafka oht.logs.v1 -> LogBodyCodec check -> ClickHouse logs_v2 / log_failures"
+publish = false
+
+[dependencies]
+oht-core = { path = "../core" }
+oht-metrics = { path = "../metrics" }
+tokio = { workspace = true }
+rdkafka = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+axum = { workspace = true }
+futures = { workspace = true }
+sha2 = "0.10"
+clickhouse = { version = "0.15", default-features = false, features = ["lz4", "chrono"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+mimalloc = { version = "0.1", default-features = false }
+
+[dev-dependencies]
+# SRV-219: paused-clock tests for the INSERT gather (linger) logic.
+tokio = { workspace = true, features = ["test-util"] }

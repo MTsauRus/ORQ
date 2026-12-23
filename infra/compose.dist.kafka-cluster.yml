@@ -1,0 +1,120 @@
+# BUF-312 · Kafka 브로커 2 + 컨트롤러 3 — S1 · S2(각각 ingest + Kafka + store)용 overlay. compose.dist.yml(Rust 면 + compose.dist.rust.yml)
+# 뒤에 겹쳐 쓴다(단독 실행 불가). 컨트롤러 3번은 LB PC 의 infra/compose.kafka-controller.yml.
+#
+#   켜는 순서: LB PC 컨트롤러 → S1 → S2 (브로커는 투표자 과반 = 자기 + 하나가 있어야 뜬다)
+#   S1 · S2:
+#     docker compose --env-file infra/dist/s.env -p oht-dist -f infra/compose.dist.yml -f infra/compose.dist.split-s2.yml \
+#       -f infra/compose.dist.rust.yml -f infra/compose.dist.kafka-cluster.yml --profile app --profile kafka --profile api-on-this-s up -d --no-build
+#     split-s2.yml = 이 PC 에 LB 를 띄우지 않고(LB 는 LB PC) ingest 18080 을 LAN 에 연다. api 는 S1 · S2 둘 다(--profile api-on-this-s,
+#     OPS-821 — LB api_pool · 대시보드가 두 대로 나눠 보낸다. 두 api 가 같은 ClickHouse · 같은 Kafka 클러스터의 oht.live.v1 을 본다).
+#     split-s.yml(store 제외)은 겹치지 않는다 — 클러스터에서는 store 가 S 마다 뜬다. 절차 docs/infra/4pc-runbook/S-서버.md §0′-2.
+#   s.env 에 더할 값: infra/dist/examples/kafka-cluster.env.example
+#
+# 왜(결정 0038 의 ② 를 다시 엶): 지금은 S 마다 독립 1브로커라 한쪽 Kafka 가 죽으면 그쪽으로 간 요청(절반)이 복구될 때까지 503 이다.
+#   두 브로커를 한 클러스터로 묶고 토픽을 복제 2 · min ISR 1 로 두면 한 대가 죽어도 남은 브로커가 리더를 이어받아 계속 받는다.
+#   리더 이동 · ISR 축소는 컨트롤러 과반이 결정하므로 투표자를 3개(S1 · S2 · LB PC)로 둔다. 2개면 어느 한쪽만 죽어도 과반(2)을
+#   못 모아 전체 쓰기가 멈춘다. 상세 docs/impl/BUF-312_Kafka_운영_설정_보강/plan.md §8 · §9.
+#
+# 이름 · 포트 규칙(광고 주소 함정):
+#   브로커 kafka-1(S1) · kafka-2(S2), 컨트롤러 전용 kafka-3(LB PC). 각 이름은 어느 PC 에서든 "같은 이름 · 같은 포트" 로 닿아야 한다.
+#   - 자기 PC 안: 네트워크 별칭 kafka-<NODE_ID> → 컨테이너로 바로(Docker 프록시를 거치지 않음).
+#   - 다른 PC: extra_hosts 로 kafka-<PEER_ID> · kafka-3 을 그 PC 의 LAN IP 로, 그 PC 는 같은 포트를 공개한다.
+#   예전처럼 둘 다 kafka:9092 로 광고하면 S1 의 클라이언트가 S2 가 리더인 파티션 요청을 S1 자기 브로커로 보낸다(조용히 실패).
+#   자기 이름은 extra_hosts 에 넣지 않는다 — /etc/hosts 가 Docker DNS 별칭보다 먼저라 자기 트래픽이 LAN 으로 돌아 나간다.
+#   그래서 PC 마다 env 가 다르다: OHT_KAFKA_NODE_ID(자기) · OHT_KAFKA_PEER_ID · OHT_KAFKA_PEER_IP(상대) · OHT_KAFKA_CONTROLLER_IP(LB PC).
+#
+# 리스너: CLIENT(클라이언트 · 브로커 간 복제, 공개) · CONTROLLER(투표, 공개). 예전 INTERNAL(kafka:9092) · HOST 는 쓰지 않는다.
+#   포트 기본 19692 · 19693. 방화벽은 S1 · S2 · LB PC 사이에만 연다(plan §7 A-3).
+#
+# 데이터: 새 named volume kafka-cluster-data. 예전 샤드 볼륨(kafka-data)은 cluster ID 가 달라 쓰지 않고 남긴다.
+#   샤드 → 클러스터 전환 전에 두 샤드의 store lag 를 0 으로 비운다(데이터를 옮기지 않는다). 되돌릴 때는 이 overlay 만 빼고 다시 up.
+#
+# 토픽: 복제 2 · min ISR 1. min ISR 을 2 로 두면 브로커 1대 정지 = 전체 503 이라 반드시 1. 평상시엔 ISR 이 2개라 acks=all 이 두 사본을
+#   기다리고, 한쪽이 죽거나 30초 넘게 뒤처질 때만 사본 1개로 받는다(그 구간은 under-replicated 지표로 보인다).
+#   Rust store 가 토픽을 만들며(OHT_PIPELINE_REPLICATION_FACTOR · MIN_INSYNC_REPLICAS) 브로커 2대가 다 붙을 때까지 2초마다 다시 시도한다.
+
+x-kafka-peers: &kafka-peers
+  # 상대 브로커와 LB PC 컨트롤러. 시험 때는 IP 대신 host-gateway(같은 PC 안에서 세 project 로 흉내).
+  - "kafka-${OHT_KAFKA_PEER_ID:?set OHT_KAFKA_PEER_ID (S1 이면 2, S2 면 1)}:${OHT_KAFKA_PEER_IP:?set OHT_KAFKA_PEER_IP (상대 S 의 LAN IP)}"
+  - "kafka-3:${OHT_KAFKA_CONTROLLER_IP:?set OHT_KAFKA_CONTROLLER_IP (LB PC 의 LAN IP)}"
+
+x-kafka-client-env: &kafka-client-env
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_KAFKA_CLUSTER_BOOTSTRAP:-kafka-1:19692,kafka-2:19692}
+  # 토픽을 만드는 쪽(Rust store · Java ingest/store)이 쓴다. compose.dist.rust.yml 의 "1" · "24" 고정을 이 파일이 뒤에서 덮는다.
+  OHT_PIPELINE_REPLICATION_FACTOR: "2"
+  OHT_PIPELINE_MIN_INSYNC_REPLICAS: "1"
+  # 파티션 48(담당자 결정 11-09): 한 그룹이 두 store 의 워커를 합쳐 최대 48개까지 쓸 수 있게. 리더는 브로커마다 24개.
+  #   1단계: s.env 그대로(store 마다 워커 12 → 워커 1개가 2칸, 지금 샤드 2개와 같은 병렬도).
+  #   2단계: OHT_DIST_STORE_CONCURRENCY=24(워커 1개가 1칸, 병렬도 2배) — Rust store 메모리 검사
+  #          (워커 × poll × 6 KiB + 워커 × 16 MiB + 파티션 48 × fetch 512 KiB × 24)가 예산 3,000 MiB 를 넘지 않게
+  #          poll 15,000 → 10,000(약 2,366 MiB). 15,000 그대로면 약 3,069 MiB 로 기동 거부.
+  #   만들 때만 적용된다. 줄일 수 없고, 늘리면 장비 → 파티션 배치가 바뀐다.
+  OHT_PIPELINE_PARTITIONS: ${OHT_KAFKA_CLUSTER_PARTITIONS:-48}
+
+services:
+  kafka:
+    environment:
+      # 세 노드(S1 · S2 · LB PC)가 같은 값. "buf312-kraft-c01" 의 base64. 새 볼륨에서만 바꾼다.
+      CLUSTER_ID: ${OHT_KAFKA_CLUSTER_ID:-YnVmMzEyLWtyYWZ0LWMwMQ}
+      KAFKA_NODE_ID: ${OHT_KAFKA_NODE_ID:?set OHT_KAFKA_NODE_ID (S1=1, S2=2)}
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ${OHT_KAFKA_VOTERS:-1@kafka-1:19693,2@kafka-2:19693,3@kafka-3:19693}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: CLIENT://:${OHT_KAFKA_CLIENT_PORT:-19692},CONTROLLER://:${OHT_KAFKA_CONTROLLER_PORT:-19693}
+      KAFKA_ADVERTISED_LISTENERS: CLIENT://kafka-${OHT_KAFKA_NODE_ID}:${OHT_KAFKA_CLIENT_PORT:-19692}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CLIENT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: CLIENT
+      # 내부 토픽도 두 브로커에 한 벌씩. 소비 위치(__consumer_offsets)가 한 대에만 있으면 그 대가 죽을 때 store 가 commit 을 못 한다.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 2
+    volumes: !override
+      - ${OHT_KAFKA_CLUSTER_DATA:-kafka-cluster-data}:/var/lib/kafka/data
+    ports: !override
+      # 다른 PC 가 같은 이름 · 같은 포트로 닿도록 호스트 포트 = 컨테이너 포트. 바인드는 이 PC 의 LAN IP(OHT_DIST_KAFKA_BIND_IP).
+      - "${OHT_DIST_KAFKA_BIND_IP:-127.0.0.1}:${OHT_KAFKA_CLIENT_PORT:-19692}:${OHT_KAFKA_CLIENT_PORT:-19692}"
+      - "${OHT_DIST_KAFKA_BIND_IP:-127.0.0.1}:${OHT_KAFKA_CONTROLLER_PORT:-19693}:${OHT_KAFKA_CONTROLLER_PORT:-19693}"
+    networks:
+      default:
+        aliases: ["kafka-${OHT_KAFKA_NODE_ID}"]
+    extra_hosts: *kafka-peers
+    healthcheck:
+      # 이 브로커가 클러스터 메타데이터에 답하는지만 본다(상대가 죽어 있어도 자기는 healthy). 10초마다 JVM 하나.
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-cluster.sh cluster-id --bootstrap-server localhost:${OHT_KAFKA_CLIENT_PORT:-19692} >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 30s
+    # 정상 종료 때 리더를 상대 브로커로 넘기고 로그를 닫을 시간. Docker 기본 10초면 SIGKILL 로 끊겨 넘김 없이 9초 공백 · 기동 복구가 생긴다.
+    stop_grace_period: 120s
+
+  ingest-1:
+    environment: *kafka-client-env
+    extra_hosts: *kafka-peers
+
+  ingest-2:
+    environment: *kafka-client-env
+    extra_hosts: *kafka-peers
+
+  store:
+    environment: *kafka-client-env
+    extra_hosts: *kafka-peers
+
+  api:
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_KAFKA_CLUSTER_BOOTSTRAP:-kafka-1:19692,kafka-2:19692}
+    extra_hosts: *kafka-peers
+
+  kafka-exporter:
+    command:
+      - --kafka.server=kafka-${OHT_KAFKA_NODE_ID}:${OHT_KAFKA_CLIENT_PORT:-19692}
+      - --kafka.version=3.8.0
+      - '--topic.filter=^oht\..*'
+      - '--group.filter=^oht-.*'
+    extra_hosts: *kafka-peers
+
+volumes:
+  kafka-cluster-data:

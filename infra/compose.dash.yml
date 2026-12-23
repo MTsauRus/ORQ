@@ -1,0 +1,52 @@
+# OPS-819 · 대시보드 화면을 한 PC(6대 배치는 LB PC, 5대는 O · D)에 띄워 내부망에 공개한다. 화면은 이미지 안에, /api 는 조회 api 로
+#   (OPS-821: S1 · S2 두 대 round-robin, 한 대가 실패한 요청은 다른 api 로 한 번 더).
+#   docker compose --env-file infra/dist/dash.env -p oht-dash -f infra/compose.dash.yml up -d --build
+#   docker compose --env-file infra/dist/dash.env -p oht-dash -f infra/compose.dash.yml down
+#   env 예시: infra/dist/examples/dash.env.example · 런북 docs/infra/4pc-runbook/6대-발생기2대-가이드.md §4-3
+#
+# - 이미지는 LB 와 같은 빌드(infra/frontend/Dockerfile: 프론트 npm build + nginx). 빌드에 인터넷(npm)이 필요하므로 사내망에는
+#   만든 이미지를 docker save / load 로 옮긴다. 화면을 고쳤으면 --build 로 다시 만든다.
+# - 바인드 기본은 127.0.0.1(이 PC 에서만). 내부망에 열 때 OHT_DASH_BIND_IP 에 이 PC 의 LAN IP 를 적는다. 0.0.0.0 금지(대외비 §0) —
+#   화면에 로그 원문이 나오므로 Windows 방화벽에서 18700 을 팀 PC IP 로만 허용한다.
+# - nginx 설정은 infra/dash/templates 를 읽기 전용으로 붙이고 OHT_DASH_* 만 치환한다. 값이 비면 nginx -t 가 실패해 뜨지 않는다.
+#   upstream 은 infra/dash/docker-entrypoint.d/25-oht-dash-upstream.sh 가 OHT_DASH_API_UPSTREAMS(공백 구분 host:port)로 기동 때 만든다.
+# - 상태가 없어 볼륨이 없다. 로그(접근 로그는 요청 줄만)는 컨테이너 표준 출력.
+
+name: oht-dash
+
+services:
+  web:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/frontend/Dockerfile
+      args:
+        NGINX_IMAGE: ${OHT_DASH_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    image: ${OHT_DASH_IMAGE:-oht-dash:local}
+    pull_policy: ${OHT_DASH_PULL_POLICY:-missing}
+    environment:
+      NGINX_ENVSUBST_FILTER: ^OHT_DASH_
+      # 조회 api(host:port, 공백 구분). 배치 C′ 클러스터는 S1 · S2 의 LAN IP:18081(OPS-821). 예전 키 OHT_DASH_API_UPSTREAM(한 대)도 받는다.
+      # 둘 다 비우면 기동 실패(조용히 다른 곳으로 가지 않게).
+      OHT_DASH_API_UPSTREAMS: ${OHT_DASH_API_UPSTREAMS:-${OHT_DASH_API_UPSTREAM:?set OHT_DASH_API_UPSTREAMS (S1 · S2 api, 예 "192.168.0.15:18081 192.168.0.13:18081")}}
+      OHT_DASH_PROXY_CONNECT_TIMEOUT: ${OHT_DASH_PROXY_CONNECT_TIMEOUT:-3s}
+      # 일반 조회 · SSE 모두. SSE 는 api 하트비트(2 s)가 이 안에 온다.
+      OHT_DASH_PROXY_READ_TIMEOUT: ${OHT_DASH_PROXY_READ_TIMEOUT:-60s}
+    volumes:
+      - ./dash/templates:/etc/nginx/templates:ro
+      - ./dash/docker-entrypoint.d/25-oht-dash-upstream.sh:/docker-entrypoint.d/25-oht-dash-upstream.sh:ro
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx:size=64m
+    ports:
+      - "${OHT_DASH_BIND_IP:-127.0.0.1}:${OHT_DASH_PORT:-18700}:80"
+    mem_limit: ${OHT_DASH_MEM_LIMIT:-128m}
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    restart: unless-stopped

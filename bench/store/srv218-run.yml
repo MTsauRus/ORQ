@@ -1,0 +1,19 @@
+# SRV-218 A/B: 같은 Kafka 밀림을 소비자 그룹만 바꿔 writer · poll · fetch 조합별로 읽는다.
+# compose.dist.yml + compose.dist.rust.yml 뒤에 겹친다. 값은 전부 env(SRV218_*)로 주입. 러너: bench/store/srv218_ab.py (결과 results/srv218-ab.jsonl)
+services:
+  store:
+    image: ${SRV218_IMAGE:-oht-store-rs:srv218}
+    environment:
+      SPRING_KAFKA_CONSUMER_GROUP_ID: ${SRV218_GROUP:-oht-store-v1}
+      OHT_PIPELINE_CONCURRENCY: ${SRV218_CONC:-12}
+      SPRING_KAFKA_CONSUMER_MAX_POLL_RECORDS: ${SRV218_POLL:-3000}
+      OHT_STORE_FETCH_PARTITION_BYTES: ${SRV218_PFB:-262144}
+      OHT_STORE_WRITERS: ${SRV218_WRITERS:-4}
+      OHT_STORE_INSERT_ROWS: ${SRV218_ROWS:-25000}
+      OHT_STORE_INSERT_LINGER_MS: ${SRV218_LINGER:-0}
+      OHT_STORE_MEM_BUDGET_MIB: ${SRV218_BUDGET:-896}
+      # host-published port 경로 시험: http://host.docker.internal:18623 (Docker Desktop 포트 포워딩 두 번 통과)
+      OHT_STORE_CLICKHOUSE_URL: ${SRV218_CH_URL:-http://clickhouse:8123}
+    mem_limit: ${SRV218_MEM:-1280m}
+    ports:
+      - "127.0.0.1:18688:8080"

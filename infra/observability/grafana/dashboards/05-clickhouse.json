@@ -1,0 +1,2194 @@
+{
+  "uid": "oht-clickhouse",
+  "title": "05 DB (ClickHouse)",
+  "description": "행이 들어오는지, parts 가 지연 · 거부 한도에 가까운지, 병합 · 메모리 · 디스크 · 조회 부하.",
+  "tags": [
+    "ops-806",
+    "clickhouse"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "노트북(host)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "query": {
+          "query": "label_values(up, host)",
+          "refId": "host"
+        },
+        "definition": "label_values(up, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "시험 실행 시작·종료",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "enable": true,
+        "iconColor": "blue",
+        "hide": false,
+        "expr": "changes(max(oht_sim_running{host=~\"$host\"})[1m:15s]) > 0",
+        "step": "30s",
+        "titleFormat": "시험 실행 상태 변화",
+        "textFormat": "발생기 실행 상태가 바뀌었다(oht_sim_running)."
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "01 한눈에 보기",
+      "url": "/d/oht-overview?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "02 수집 · 발생기 · Fluent Bit",
+      "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "03 입구 · 수신 · 조회 (LB · ingest · API)",
+      "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "04 큐 · 저장 (Kafka · store)",
+      "url": "/d/oht-queue-store?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "05 DB (ClickHouse)",
+      "url": "/d/oht-clickhouse?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "06 자원 (노트북 · 컨테이너 · JVM)",
+      "url": "/d/oht-resources?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "07 관측 경로",
+      "url": "/d/oht-obs-path?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "08 핵심 지표 10 (실험 비교)",
+      "url": "/d/oht-key?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "실시간 파이프라인",
+      "url": "/public/oht-pipeline/index.html",
+      "targetBlank": true,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **DB** — DB 구간의 최악 상태. 신호(파티션당 최대 parts, INSERT 지연(5분), INSERT 거부(5분), 실패 INSERT(5분), ClickHouse 재시작(10분), ClickHouse 디스크 여유, ClickHouse 메모리 사용률)와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(clamp_max(((max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})) >= bool 300) + ((max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})) >= bool 600), 2), \"sig\", \"db.parts\", \"\", \"\") or label_replace((((sum(increase(ClickHouseProfileEvents_DelayedInserts{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1), \"sig\", \"db.delayed\", \"\", \"\") or label_replace(((((sum(increase(ClickHouseProfileEvents_RejectedInserts{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1) * 2), \"sig\", \"db.rejected\", \"\", \"\") or label_replace(((((sum(increase(ClickHouseProfileEvents_FailedInsertQuery{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1) * 2), \"sig\", \"db.failedinsert\", \"\", \"\") or label_replace((((sum(resets(ClickHouseAsyncMetrics_Uptime{host=~\"$host\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"db.restart\", \"\", \"\") or label_replace(clamp_max(((min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100) <= bool 30) + ((min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100) <= bool 15), 2), \"sig\", \"db.disk\", \"\", \"\") or label_replace(clamp_max(((max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100) >= bool 70) + ((max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100) >= bool 85), 2), \"sig\", \"db.memory\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"clickhouse\"}) - sum(up{host=~\"$host\",job=\"clickhouse\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"clickhouse\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"clickhouse\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "DB",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "DB 상세",
+          "url": "/d/oht-clickhouse?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **가동 시간** — ClickHouse 서버가 마지막으로 시작된 뒤 지난 시간. 실험 중에 작아지면 재시작한 것이다.\n\n**읽는 법**: 실험 시간보다 길어야 한다. 실험 중에 작아지면 그때 재시작했고, 그동안 store INSERT 가 실패 · 재시도했다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "min(ClickHouseAsyncMetrics_Uptime{host=~\"$host\"})",
+          "legendFormat": "가동 시간",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "**parts** 가 오르면 INSERT 가 너무 잦거나 병합이 못 따라간다(지연 1000 · 거부 3000). 병합 풀 작업이 풀 크기에 붙으면 병합이 밀린다. 조회(SELECT)가 느려지면 쓰기와 CPU · 디스크를 나눠 쓰는 것이다. 값은 ClickHouse 서버 전체(시스템 로그 테이블 포함)라 store 적재 행 수와 정확히 같지 않다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 16,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "지금 문제",
+      "description": "**무엇**: 지금(고정 창 기준) 주의·위험인 신호만 보인다. 위험이 위로 온다. \"현재 값\"은 신호의 값(장비 신호는 문제 대상 수). 복구되면 판정 창(2~10분)이 지난 뒤 사라진다. 지난 사고는 \"시험 구간 누적\" 표에서 본다. 비어 있으면 문제 없음.\n\n**읽는 법**: 비어 있으면 문제 없음. 위험이 위로 온다. 기준 칸이 판정 조건이고, 복구되면 판정 창이 지난 뒤 사라진다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})) >= bool 300) + ((max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})) >= bool 600), 2)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"파티션당 최대 parts\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥300 / 위험 ≥600 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(increase(ClickHouseProfileEvents_DelayedInserts{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"INSERT 지연(5분)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((sum(increase(ClickHouseProfileEvents_RejectedInserts{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"INSERT 거부(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((sum(increase(ClickHouseProfileEvents_FailedInsertQuery{host=~\"$host\"}[5m]))) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"실패 INSERT(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(resets(ClickHouseAsyncMetrics_Uptime{host=~\"$host\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100) <= bool 30) + ((min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100) <= bool 15), 2)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 디스크 여유\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≤30 / 위험 ≤15\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100) >= bool 70) + ((max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100) >= bool 85), 2)) > 0, \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 메모리 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥85 (초기값)\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace((max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"파티션당 최대 parts\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥300 / 위험 ≥600 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(ClickHouseProfileEvents_DelayedInserts{host=~\"$host\"}[5m]))) or vector(0)), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"INSERT 지연(5분)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(ClickHouseProfileEvents_RejectedInserts{host=~\"$host\"}[5m]))) or vector(0)), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"INSERT 거부(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(ClickHouseProfileEvents_FailedInsertQuery{host=~\"$host\"}[5m]))) or vector(0)), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"실패 INSERT(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(resets(ClickHouseAsyncMetrics_Uptime{host=~\"$host\"}[10m]))) or vector(0)), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 디스크 여유\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≤30 / 위험 ≤15\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100), \"stage\", \"DB\", \"\", \"\"), \"signal\", \"ClickHouse 메모리 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥85 (초기값)\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "stage": "구간",
+              "signal": "신호",
+              "kind": "종류",
+              "unit": "단위",
+              "rule": "기준",
+              "Value #A": "상태",
+              "Value #B": "현재 값"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "상태",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "상태",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "정상",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "주의",
+                        "color": "yellow",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "위험",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "미배치",
+                        "color": "#6e7079",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 4
+      }
+    },
+    {
+      "type": "row",
+      "title": "쓰기 · 조회",
+      "collapsed": false,
+      "panels": [],
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "삽입 행 (초당)",
+      "description": "**무엇**: ClickHouse 전체에 들어간 행 수(초당).\n\n**읽는 법**: 04 의 store 적재 속도와 비슷하게 움직여야 한다. 시스템 로그 테이블이 더해져 조금 더 크다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "행/초",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "삽입 바이트 (초당)",
+      "description": "**무엇**: ClickHouse 전체에 들어간 바이트(압축 전, 초당).\n\n**읽는 법**: 행 수와 같은 모양이어야 한다. 행은 그대로인데 바이트만 크게 오르면 행 하나가 커진 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertedBytes{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "바이트/초",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 6,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "INSERT · SELECT 쿼리 (초당) · 실패",
+      "description": "**무엇**: INSERT · SELECT 쿼리 속도와 실패 · 메모리 한도 초과 속도(초당). 실패가 0보다 크면 store 적재 실패 · 조회 오류와 같은 시각인지 본다.\n\n**읽는 법**: 실패 · 메모리 한도 초과는 0이어야 한다. INSERT 횟수가 너무 많으면(초당 수백) parts 가 빨리 는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertQuery{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "INSERT",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_SelectQuery{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "SELECT",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_FailedInsertQuery{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "INSERT 실패",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_FailedSelectQuery{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "SELECT 실패",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_QueryMemoryLimitExceeded{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "메모리 한도 초과",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "쿼리 평균 시간 (ms)",
+      "description": "**무엇**: INSERT · SELECT 쿼리 하나의 평균 소요(마이크로초 합 ÷ 횟수).\n\n**읽는 법**: INSERT 는 수~수십 ms 가 정상. 쓰기가 몰릴 때 SELECT 만 크게 느려지면 읽기와 쓰기가 자원을 나눠 쓰는 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertQueryTimeMicroseconds{host=~\"$host\"}[$__rate_interval])) / sum(rate(ClickHouseProfileEvents_InsertQuery{host=~\"$host\"}[$__rate_interval])) / 1000",
+          "legendFormat": "INSERT",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_SelectQueryTimeMicroseconds{host=~\"$host\"}[$__rate_interval])) / sum(rate(ClickHouseProfileEvents_SelectQuery{host=~\"$host\"}[$__rate_interval])) / 1000",
+          "legendFormat": "SELECT",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 18,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "조회가 읽은 행 (초당)",
+      "description": "**무엇**: SELECT 가 읽은 행 수(초당). 조회 하나가 많이 읽을수록 쓰기와 디스크 · CPU 를 더 나눠 쓴다.\n\n**읽는 법**: 조회 하나가 수억 행을 읽으면 쓰기와 경합한다. 쿼리 평균 시간과 같이 오르는지 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_SelectedRows{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "읽은 행/초",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "파일 읽기 · 쓰기 (바이트/초)",
+      "description": "**무엇**: ClickHouse 가 데이터 파일에서 읽고 쓴 양(쿼리 · 병합 · INSERT 합). OS 캐시에서 읽은 것도 포함한다.\n\n**읽는 법**: 쓰기는 INSERT 와 병합이 만든다. 읽기가 크게 오르면 무거운 조회나 병합이 돌고 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_ReadBufferFromFileDescriptorReadBytes{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "읽기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_WriteBufferFromFileDescriptorWriteBytes{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "쓰기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU (%)",
+      "description": "**무엇**: ClickHouse 가 보는 노트북(또는 VM) 전체 CPU 사용률(사용자 + 시스템)과 디스크를 기다린 시간 비율.\n\n**읽는 법**: 80% 넘게 붙어 있으면 CPU 가 병목이다. 디스크 대기가 수십 % 면 디스크가 느린 것이다(같은 PC 의 다른 서비스 몫도 포함).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max((ClickHouseAsyncMetrics_OSUserTimeNormalized{host=~\"$host\"} + ClickHouseAsyncMetrics_OSSystemTimeNormalized{host=~\"$host\"}) * 100)",
+          "legendFormat": "CPU",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseAsyncMetrics_OSIOWaitTimeNormalized{host=~\"$host\"} * 100)",
+          "legendFormat": "디스크 대기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "parts · 병합",
+      "collapsed": false,
+      "panels": [],
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "파티션당 최대 parts",
+      "description": "**무엇**: 한 파티션의 활성 parts 수 중 최대값.\n\n**정상**: 수십\n\n**주의·위험**: 주의 ≥300 / 위험 ≥600 (초기값) — 작은 INSERT 가 너무 잦거나 병합이 못 따라간다. 1000 넘으면 INSERT 가 지연된다.\n\n**먼저 볼 곳**: 04의 배치 크기·05의 병합 수.\n\n**근거**: parts_to_delay_insert 1000 · parts_to_throw_insert 3000(26.3.55.2 에서 확인. dist 구성은 26.10.3.7). 지연이 시작되기 전에 경고.\n\n**읽는 법**: 수십이 정상. 300 넘으면 주의, 600 이면 위험(1000 에서 INSERT 지연이 시작된다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseAsyncMetrics_MaxPartCountForPartition{host=~\"$host\"})",
+          "legendFormat": "최대 parts",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 600
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "활성 parts",
+      "description": "**무엇**: 전체 활성 parts 수.\n\n**읽는 법**: 천천히 오르내리면 정상. 계속 오르기만 하면 병합이 INSERT 를 못 따라간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_PartsActive{host=~\"$host\"})",
+          "legendFormat": "활성 parts",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "병합 풀 (작업 / 크기)",
+      "description": "**무엇**: 지금 도는 병합 · 변경 작업 수와 병합 풀 크기. 작업이 풀 크기에 붙어 있으면 병합이 줄을 선다.\n\n**읽는 법**: 작업이 풀 크기 아래면 여유가 있다. 풀 크기에 붙은 채로 parts 가 오르면 병합이 밀리는 중이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_BackgroundMergesAndMutationsPoolTask{host=~\"$host\"})",
+          "legendFormat": "작업",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_BackgroundMergesAndMutationsPoolSize{host=~\"$host\"})",
+          "legendFormat": "풀 크기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_Merge{host=~\"$host\"})",
+          "legendFormat": "실행 중 병합",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "병합 행 (초당)",
+      "description": "**무엇**: 병합이 다시 쓴 행 수(초당). 삽입 행보다 몇 배 큰 것은 정상이다(같은 행을 여러 번 합친다).\n\n**읽는 법**: 삽입 행보다 몇 배 큰 것이 정상이다. 0에 가깝게 떨어진 채로 parts 가 오르면 병합이 멈춘 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_MergedRows{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "병합 행/초",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "INSERT 지연 · 거부 (5분)",
+      "description": "**무엇**: 지연은 parts 과다로 일부러 늦춘 INSERT, 거부는 Too many parts.\n\n**읽는 법**: 둘 다 0이어야 한다. 지연이 생기면 parts 과다, 거부가 생기면 store 배치가 실패한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(increase(ClickHouseProfileEvents_DelayedInserts{host=~\"$host\"}[5m]))",
+          "legendFormat": "지연",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(increase(ClickHouseProfileEvents_RejectedInserts{host=~\"$host\"}[5m]))",
+          "legendFormat": "거부",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "테이블 전체 크기",
+      "description": "**무엇**: MergeTree 테이블 전체가 디스크에 차지하는 크기(압축 후, 시스템 테이블 제외).\n\n**읽는 법**: 실험 동안 일정하게 늘어야 한다. 늘어나는 속도 × 보존 기간이 필요한 디스크다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseAsyncMetrics_TotalBytesOfMergeTreeTables{host=~\"$host\"})",
+          "legendFormat": "크기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 8,
+        "y": 31,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **테이블 전체 행 수** — MergeTree 테이블 전체 행 수(시스템 테이블 제외, 병합 전 중복 포함).\n\n**읽는 법**: 병합 전 중복을 포함하므로 저장된 고유 줄 수보다 클 수 있다. 정확한 대조는 QA-915 verify 로 한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseAsyncMetrics_TotalRowsOfMergeTreeTables{host=~\"$host\"})",
+          "legendFormat": "테이블 전체 행 수",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 16,
+        "y": 31,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "자원",
+      "collapsed": false,
+      "panels": [],
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "메모리 사용률 (%)",
+      "description": "**무엇**: ClickHouse 가 추적하는 메모리 ÷ 컨테이너 메모리 한도(없으면 보이는 전체 메모리).\n\n**정상**: 수십 % 이하\n\n**주의·위험**: 주의 ≥70 / 위험 ≥85 (초기값) — 메모리 한도 초과로 쿼리·병합이 실패한다.\n\n**먼저 볼 곳**: 05의 SELECT 부하·병합.\n\n**읽는 법**: 컨테이너 메모리 한도가 있으면 그 한도 기준, 없으면 노트북 전체 기준이다. 85% 넘으면 쿼리 · 병합이 실패할 수 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_MemoryTracking{host=~\"$host\"} / ((ClickHouseAsyncMetrics_CGroupMemoryTotal{host=~\"$host\"} > 0) or ClickHouseAsyncMetrics_OSMemoryTotal{host=~\"$host\"})) * 100",
+          "legendFormat": "메모리",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "디스크 여유 (%)",
+      "description": "**무엇**: 데이터 경로의 남은 디스크 비율.\n\n**정상**: 30% 이상\n\n**주의·위험**: 주의 ≤30 / 위험 ≤15 — 15% 아래면 병합 실패·INSERT 실패가 난다.\n\n**먼저 볼 곳**: 보존 기간·발생기 출력 정리.\n\n**근거**: 병합에 임시 공간이 필요하다.\n\n**읽는 법**: 30% 아래면 주의, 15% 아래면 위험(병합에 임시 공간이 필요하다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{host=~\"$host\"}) * 100",
+          "legendFormat": "여유",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 15
+              },
+              {
+                "color": "transparent",
+                "value": 30
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 6,
+        "y": 39,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "디스크 남은 시간 (지금 속도)",
+      "description": "**무엇**: 남은 공간 ÷ 최근 30분 동안 줄어든 속도. 줄고 있을 때만 값이 있다. 병합이 임시 공간을 쓰고 돌려주므로 짧게 출렁인다.\n\n**읽는 법**: 하루(24시간) 아래면 주의, 6시간 아래면 위험. 값이 없으면 디스크가 줄지 않는 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "min(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"}) / (-min(deriv(ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{host=~\"$host\"}[30m])) > 0)",
+          "legendFormat": "남은 시간",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 21600
+              },
+              {
+                "color": "transparent",
+                "value": 86400
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "연결 · 동시 쿼리",
+      "description": "**무엇**: HTTP · TCP 연결 수와 동시에 실행 중인 쿼리.\n\n**읽는 법**: 연결이 store · api 수만큼이면 정상. 동시 쿼리가 계속 많으면 조회가 몰린 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_HTTPConnection{host=~\"$host\"})",
+          "legendFormat": "HTTP 연결",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_TCPConnection{host=~\"$host\"})",
+          "legendFormat": "TCP 연결",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(ClickHouseMetrics_Query{host=~\"$host\"})",
+          "legendFormat": "실행 중 쿼리",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 18,
+        "y": 39,
+        "w": 6,
+        "h": 7
+      }
+    }
+  ]
+}

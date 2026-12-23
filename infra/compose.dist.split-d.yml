@@ -1,0 +1,20 @@
+# OPS-814 · 배치 B(2026-11-05, 결정 0034) — D PC 쪽 overlay. ClickHouse(compose.db.yml · 프로젝트 oht-db)가 떠 있는 D 에서
+#   store 하나만 compose.dist.yml 로 띄운다. 겹치는 순서가 중요하다(rust overlay 의 environment !override 뒤에 external-db 가 와야 DB 주소가 oht-db 로 남는다):
+#   docker compose --env-file infra/dist/db.env -p oht-dist -f infra/compose.dist.yml [-f infra/compose.dist.rust.yml] \
+#     -f infra/compose.dist.external-db.yml -f infra/compose.dist.split-d.yml --profile store-on-d [--profile store2-on-d] up -d
+#   원클릭: bench\kit\DB+store 켜기.cmd · DB+store 켜기 (Rust).cmd  (ops814-d-up.ps1 -Store [-Rust])
+#
+# - external-db overlay 가 store 를 oht-db-net 에 붙이고 DB 주소를 http://oht-db:8123 으로 둔다(같은 PC 안 통신).
+# - Kafka 는 S PC: db.env 의 OHT_DIST_KAFKA_BOOTSTRAP=<S LAN IP>:19692 (S 의 HOST 리스너 광고 주소와 같아야 한다).
+# - store 의 메모리 한도 · 소비자 수 · poll · fetch · Rust 묶음 설정은 db.env 에 둔다(S 의 s.env 와 같은 키 · 같은 값 — 공정 비교).
+# - 관측: D 의 에이전트가 targets/dist-d-store(clickhouse:9363 + store:8080)를 긁는다. store 는 oht-db-net 에 서비스 이름으로 보인다.
+services:
+  store:
+    # base 의 [app] 에 덧붙어 [app, store-on-d] 가 된다. --profile store-on-d 만 켜면 lb · ingest · api 는 뜨지 않는다.
+    profiles: [store-on-d]
+    # kafka 는 이 PC 에 없다(profile kafka 를 켜지 않으므로 depends_on 은 건너뛴다). ClickHouse 는 다른 프로젝트라 depends_on 으로 못 걸고 readiness 로 본다.
+    depends_on: !reset {}
+  store-2:
+    # OPS-817 배치 C′ · S2 의 Kafka 샤드를 소비. db.env 에 OHT_DIST_KAFKA_BOOTSTRAP_2=<S2 IP>:19692 를 적고 --profile store2-on-d 를 더한다
+    # (bench\kit 런처가 키가 있으면 자동으로 더한다). 켜는 순서는 store 와 같다(S2 가 먼저 떠 있어야 한다).
+    depends_on: !reset {}

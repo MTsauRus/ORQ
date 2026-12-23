@@ -1,0 +1,12 @@
+<!-- 서버 로그를 컨테이너 stdout으로 내보내지 않는다. 오류 메시지에 입력 줄 일부가 섞일 수 있어
+     data/scratch/OPS-809/ 아래로 mount한 로그 폴더에만 남긴다. -->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+        <console>0</console>
+        <log>/var/log/clickhouse-server/clickhouse-server.log</log>
+        <errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+        <size>100M</size>
+        <count>3</count>
+    </logger>
+</clickhouse>

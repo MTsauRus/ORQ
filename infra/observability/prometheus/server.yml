@@ -1,0 +1,17 @@
+# OPS-811 · EC2 Prometheus(수신 서버) 설정.
+# 파이프라인 지표는 전부 노트북 에이전트의 remote_write 로 들어온다(--web.enable-remote-write-receiver, compose 참고).
+# 여기서 직접 긁는 것은 자기 자신뿐이다. web.yml 의 basic auth 가 /metrics 에도 걸리므로 self scrape 에 계정이 필요하다.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    basic_auth:
+      username: grafana
+      password_file: /etc/prometheus/secrets/grafana.password
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          host: obs-server

@@ -1,0 +1,155 @@
+# QA-916 · Rust 수신·저장 워커(SRV-214) overlay — compose.dist.yml 뒤에 겹쳐 쓴다(단독 실행 불가).
+#   docker compose --env-file infra/dist/s.env -p oht-dist -f infra/compose.dist.yml -f infra/compose.dist.rust.yml \
+#     --profile app --profile kafka up -d --no-build
+#   원클릭: bench\kit\서버 켜기 (Rust).cmd   (이미지는 bench\kit\Rust 이미지 만들기.cmd 또는 이미지 넣기.cmd)
+#
+# 바꾸는 것: ingest-1 · ingest-2 · store · store-2(OPS-817) 의 이미지를 oht-ingest-rs:local · oht-store-rs:local 로. 그 외(lb · api · kafka ·
+#   clickhouse · lb-metrics · kafka-exporter · 네트워크 · 볼륨 · 포트)는 Java 와 같다.
+# 바꾸지 않는 것: 서비스 이름. 08 핵심 지표 10 의 CPU · 메모리(7 · 8 · 9번)는 compose 서비스 이름(ingest* · store*)으로
+#   컨테이너를 고르므로 이름이 같아야 Spring · Rust 가 같은 식으로 비교된다(dashgen/keymetrics.py APP_SERVICES).
+#
+# 공정 비교 규칙(docs/infra/4pc-runbook/S-서버.md):
+#   같게  - 컨테이너 메모리 한도(OHT_DIST_*_MEM_LIMIT) · 수신 상한(동시 요청 · 처리 중 본문) · 소비자 수 · poll 상한 · fetch
+#           · 파티션 24 · 격리 켬 · Kafka · ClickHouse 설정 · 같은 s.env
+#   각자  - 저장 묶음 방식(Java 배치 3,000건 · 소비자가 각자 INSERT(동시 12) / Rust writer 8개 · 목표 25,000행 · linger 0, SRV-218). JVM 힙 · GC 는 Java 에만 있다.
+#   Rust 기본값이 Java 와 다른 것(수신 동시 32 · 소비자 1)은 여기서 Java 와 같은 변수로 덮는다.
+#
+# 관측: SRV-216(2026-11-03 dev)부터 Rust 세 바이너리도 같은 포트의 /actuator/prometheus 를 Spring 과 같은 지표 이름으로 낸다.
+#   관측 에이전트 oht-backend 대상(dist-s 프로필의 ingest-1 · store · api)을 그대로 긁고 01 · 03 · 04 장이 채워진다.
+#   비는 패널은 Spring 전용(jvm_* GC · 힙 · 스레드, tomcat_*, kafka_producer_*)뿐이다. rust/README.md "지표" 절 참고.
+# 위치 전용 토픽(oht.live.v1) 복사: SRV-220(2026-11-09)부터 Rust ingest 도 Java(SRV-215)와 같이 복사한다. 스위치도 Java 와 같다
+#   (OHT_LIVE_ENABLED · OHT_LIVE_TAP_ENABLED). 4대 env 예시는 OHT_LIVE_ENABLED=false 라 실험에서는 Java · Rust 모두 복사가 꺼진다.
+#   복사본은 Java 와 같이 원래 Kafka(SPRING_KAFKA_BOOTSTRAP_SERVERS — Kafka 클러스터면 클러스터 주소)로 간다.
+#   docs/impl/SRV-220_Rust_위치_토픽_복사/plan.md · 켜는 법은 OPS-818(docs/impl/OPS-818_실시간_위치_맵_켜기/plan.md · 런북 S-서버 §0′-1).
+# Rust 가 아직 하지 않는 것(실험 해석에 적는다):
+#   - 이미지(debian slim)에 curl 이 없어 healthcheck 는 bash /dev/tcp 로 liveness 를 찌른다. 런처의 readiness 확인은 lb 컨테이너의
+#     wget 으로 한다(store:8080 · ingest:8080 는 같은 네트워크).
+
+x-rust-ingest: &rust-ingest
+  image: ${OHT_DIST_RUST_INGEST_IMAGE:-oht-ingest-rs:local}
+  build: !reset null
+  pull_policy: never
+  environment: !override
+    SERVER_PORT: "8080"
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+    OHT_PIPELINE_TOPIC: ${OHT_PIPELINE_TOPIC:-oht.logs.v1}
+    OHT_INGEST_SOURCE_ROOT: /logs
+    # Java(compose.dist.yml) 와 같은 변수 · 같은 기본값. Rust 자체 기본(32)은 쓰지 않는다.
+    OHT_INGEST_MAX_CONCURRENT_REQUESTS: ${OHT_DIST_INGEST_MAX_REQUESTS:-64}
+    OHT_INGEST_MAX_IN_FLIGHT_BYTES: ${OHT_DIST_INGEST_MAX_INFLIGHT_BYTES:-67108864}
+    # BUF-313: Kafka 전송 대기 공간(ACK 를 기다리는 레코드). 브로커가 갑자기 죽으면 리더 이동까지 약 9초 이 공간에서 기다린다.
+    #   기본 64 MiB · 100만(넘치면 503). 클러스터 env 예시(kafka-cluster.env.example)는
+    #   5,000대가 한 서버로 몰리는 최악 기준 10초+ 여유: 2.5 GiB · 300만 + 처리 중 바이트 1.25 GiB + 메모리 한도 6 GiB.
+    OHT_INGEST_KAFKA_QUEUE_KBYTES: ${OHT_DIST_RUST_INGEST_QUEUE_KBYTES:-65536}
+    OHT_INGEST_KAFKA_QUEUE_MESSAGES: ${OHT_DIST_RUST_INGEST_QUEUE_MESSAGES:-1000000}
+    # 본문 · 해제 후 본문 · 한 줄 상한과 발행 대기는 Java 와 같은 값(8 MiB · 8 MiB · 256 KiB · 20 s)이 Rust 기본이다.
+    # SRV-220 위치 전용 토픽 복사. 스위치 · 기본값은 Java ingest(compose.dist.yml)와 같다. 빈 값은 Rust 기본값.
+    OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+    OHT_LIVE_TAP_ENABLED: ${OHT_LIVE_TAP_ENABLED:-}
+    OHT_LIVE_TAP_LINGER: ${OHT_LIVE_TAP_LINGER:-}
+    OHT_LIVE_TAP_COMPRESSION: ${OHT_LIVE_TAP_COMPRESSION:-}
+  healthcheck: !override
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 10s
+
+services:
+  ingest-1:
+    <<: *rust-ingest
+
+  ingest-2:
+    <<: *rust-ingest
+
+  store:
+    image: ${OHT_DIST_RUST_STORE_IMAGE:-oht-store-rs:local}
+    build: !reset null
+    pull_policy: never
+    environment: !override
+      SERVER_PORT: "8080"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+      OHT_PIPELINE_TOPIC: ${OHT_PIPELINE_TOPIC:-oht.logs.v1}
+      SPRING_KAFKA_CONSUMER_GROUP_ID: oht-store-v1
+      # 같게: 소비자 수(파티션 24 ÷ store 1대) · poll 상한(application.yaml max-poll-records 3000) · fetch(Kafka 기본 1 B · 500 ms).
+      OHT_PIPELINE_CONCURRENCY: ${OHT_DIST_STORE_CONCURRENCY:-12}
+      SPRING_KAFKA_CONSUMER_MAX_POLL_RECORDS: ${OHT_DIST_STORE_MAX_POLL_RECORDS:-3000}
+      SPRING_KAFKA_CONSUMER_FETCH_MIN_SIZE: ${OHT_DIST_STORE_FETCH_MIN_SIZE:-1B}
+      SPRING_KAFKA_CONSUMER_FETCH_MAX_WAIT: ${OHT_DIST_STORE_FETCH_MAX_WAIT:-500ms}
+      OHT_PIPELINE_PARTITIONS: "24"
+      OHT_PIPELINE_REPLICATION_FACTOR: "1"
+      OHT_PIPELINE_QUARANTINE_ENABLED: ${OHT_PIPELINE_QUARANTINE_ENABLED:-true}
+      OHT_PIPELINE_QUARANTINE_TOPIC: oht.logs.quarantine.v1
+      OHT_STORE_CLICKHOUSE_URL: ${OHT_DIST_CLICKHOUSE_URL:-http://clickhouse:8123}
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_STORE_CLICKHOUSE_DATABASE: oht
+      OHT_STORE_CLICKHOUSE_TABLE: logs_v2
+      OHT_STORE_INSERT_TIMEOUT_SECONDS: "30"
+      # 각자: Rust 저장 묶음(SRV-214 기본 · DSH-517 비교에서 쓴 값). Java 의 배치 3,000건에 맞추지 않는다.
+      # SRV-218(결정 0035): writer = 동시에 보내는 INSERT 수. SRV-219(결정 0037): writer 와 linger 로 INSERT 1회 묶음을 키운다.
+      #   poll · 한도 · fetch 는 4pc env 예시가 준다(poll 은 Java 와 같이 쓰는 키라 여기 기본값 3000 은 그대로).
+      OHT_STORE_WRITERS: ${OHT_DIST_RUST_STORE_WRITERS:-12}
+      OHT_STORE_INSERT_ROWS: ${OHT_DIST_RUST_STORE_INSERT_ROWS:-25000}
+      OHT_STORE_INSERT_LINGER_MS: ${OHT_DIST_RUST_STORE_INSERT_LINGER_MS:-100}
+      # SRV-217: librdkafka 는 파티션마다 받은 fetch 응답(압축)을 받자마자 전부 풀어 메모리가 크게 부푼다. 둘 다 설정으로 둔다.
+      #   예산(MiB)은 기동 시 추정 피크(소비자 × poll × 6 KiB + 사전 수신 + 파티션 × fetch × 24)가 넘으면 시작을 거부한다. 0 이면 로그만.
+      #   mem_limit 은 base 의 OHT_DIST_STORE_MEM_LIMIT 그대로이며 여기서 산술을 못 하므로 예산은 명시값이다.
+      #   여기 기본값은 env 없이 띄울 때(base 한도 768m)를 위한 값이다.
+      OHT_STORE_FETCH_PARTITION_BYTES: ${OHT_DIST_RUST_STORE_FETCH_PARTITION_BYTES:-262144}
+      OHT_STORE_FETCH_MAX_BYTES: ${OHT_DIST_RUST_STORE_FETCH_MAX_BYTES:-8388608}
+      OHT_STORE_FETCH_QUEUE_KBYTES: ${OHT_DIST_RUST_STORE_FETCH_QUEUE_KBYTES:-16384}
+      OHT_STORE_FETCH_QUEUE_MESSAGES: ${OHT_DIST_RUST_STORE_FETCH_QUEUE_MESSAGES:-10000}
+      OHT_STORE_MEM_BUDGET_MIB: ${OHT_DIST_RUST_STORE_MEM_BUDGET_MIB:-896}
+    # Rust store 는 로컬 상태 파일(/var/lib/oht-backend)을 쓰지 않는다. Java 의 bind 는 떼어 낸다.
+    volumes: !reset []
+    healthcheck: !override
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  store-2:
+    # OPS-817 배치 C′ · 두 번째 샤드(S2 Kafka)용 Rust store. 위 store 와 같은 값(주석은 위 참고) · bootstrap 만 _2.
+    image: ${OHT_DIST_RUST_STORE_IMAGE:-oht-store-rs:local}
+    build: !reset null
+    pull_policy: never
+    environment: !override
+      SERVER_PORT: "8080"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP_2:-kafka:9092}
+      OHT_PIPELINE_TOPIC: ${OHT_PIPELINE_TOPIC:-oht.logs.v1}
+      SPRING_KAFKA_CONSUMER_GROUP_ID: oht-store-v1
+      OHT_PIPELINE_CONCURRENCY: ${OHT_DIST_STORE_CONCURRENCY:-12}
+      SPRING_KAFKA_CONSUMER_MAX_POLL_RECORDS: ${OHT_DIST_STORE_MAX_POLL_RECORDS:-3000}
+      SPRING_KAFKA_CONSUMER_FETCH_MIN_SIZE: ${OHT_DIST_STORE_FETCH_MIN_SIZE:-1B}
+      SPRING_KAFKA_CONSUMER_FETCH_MAX_WAIT: ${OHT_DIST_STORE_FETCH_MAX_WAIT:-500ms}
+      OHT_PIPELINE_PARTITIONS: "24"
+      OHT_PIPELINE_REPLICATION_FACTOR: "1"
+      OHT_PIPELINE_QUARANTINE_ENABLED: ${OHT_PIPELINE_QUARANTINE_ENABLED:-true}
+      OHT_PIPELINE_QUARANTINE_TOPIC: oht.logs.quarantine.v1
+      OHT_STORE_CLICKHOUSE_URL: ${OHT_DIST_CLICKHOUSE_URL:-http://clickhouse:8123}
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_STORE_CLICKHOUSE_DATABASE: oht
+      OHT_STORE_CLICKHOUSE_TABLE: logs_v2
+      OHT_STORE_INSERT_TIMEOUT_SECONDS: "30"
+      OHT_STORE_WRITERS: ${OHT_DIST_RUST_STORE_WRITERS:-12}
+      OHT_STORE_INSERT_ROWS: ${OHT_DIST_RUST_STORE_INSERT_ROWS:-25000}
+      OHT_STORE_INSERT_LINGER_MS: ${OHT_DIST_RUST_STORE_INSERT_LINGER_MS:-100}
+      OHT_STORE_FETCH_PARTITION_BYTES: ${OHT_DIST_RUST_STORE_FETCH_PARTITION_BYTES:-262144}
+      OHT_STORE_FETCH_MAX_BYTES: ${OHT_DIST_RUST_STORE_FETCH_MAX_BYTES:-8388608}
+      OHT_STORE_FETCH_QUEUE_KBYTES: ${OHT_DIST_RUST_STORE_FETCH_QUEUE_KBYTES:-16384}
+      OHT_STORE_FETCH_QUEUE_MESSAGES: ${OHT_DIST_RUST_STORE_FETCH_QUEUE_MESSAGES:-10000}
+      OHT_STORE_MEM_BUDGET_MIB: ${OHT_DIST_RUST_STORE_MEM_BUDGET_MIB:-896}
+    volumes: !reset []
+    healthcheck: !override
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # api 는 Java 그대로(base). OPS-818: SRV-215 이후 이 파일이 api 실시간 위치를 s.env 와 상관없이 꺼 왔으나(Rust ingest 가
+  #   oht.live.v1 을 만들지 않았음) SRV-220 으로 Rust ingest 도 복사하므로 그 강제를 없앴다. 이제 Java 와 같이 s.env 의
+  #   OHT_LIVE_ENABLED 를 따른다(4대 env 예시는 false — 실험 기본은 그대로 꺼짐).

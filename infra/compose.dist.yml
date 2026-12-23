@@ -1,0 +1,384 @@
+# OPS-814 · 역할별 분산 배치 — 한 파일, profile 로 "이 노트북이 무엇을 띄우나"를 고른다.
+#
+#   profile  app         lb · ingest-1 · store · api   (Spring 계층. LB 의 upstream 은 같은 노트북의 ingest/api)
+#            kafka       kafka
+#            clickhouse  clickhouse
+#            scale2      ingest-2                       (app 과 함께 쓸 때만)
+#            store2-on-d store-2                        (OPS-817 배치 C′ · D 에서 두 번째 Kafka 샤드 소비, split-d.yml)
+#            agent       Fluent Bit 1개                  (1대 회귀 검사 전용. 분산 시험의 발생기는 bench/multi_agent)
+#
+#   1대(기존 compose.lb.scale.yml 과 같은 모양 · 회귀 기준):
+#     docker compose --env-file infra/dist/examples/1host.env.example -p oht-dist -f infra/compose.dist.yml \
+#       --profile app --profile kafka --profile clickhouse --profile agent up -d --build --wait
+#   2분리 · 3분리: infra/dist/examples/*.env.example 을 복사해 LAN IP 를 채우고 그 노트북의 profile 만 켠다.
+#     절차 docs/infra/OPS-814-dist.md · 계획 docs/impl/OPS-814_역할별_Compose_분리/plan.md
+#
+# - 호스트 간 주소는 env 로 준다. 기본값은 같은 project 의 Docker 내부 이름(kafka:9092 · http://clickhouse:8123)이라
+#   profile 을 전부 켜면 env 없이도 1대로 뜬다. 다른 노트북이면 OHT_DIST_KAFKA_BOOTSTRAP · OHT_DIST_CLICKHOUSE_URL 을 LAN IP 로.
+# - Kafka 는 리스너 둘: INTERNAL(kafka:9092, 같은 project) · HOST(LAN IP:19692, 다른 노트북). 브로커는 클라이언트가 붙은
+#   리스너의 광고 주소를 돌려주므로 OHT_DIST_KAFKA_ADVERTISED_HOST 를 틀리면 bootstrap 은 되고 produce 에서 조용히 실패한다
+#   → bench/dist/check_links.py 가 광고 주소까지 검사한다.
+# - profile 이 꺼진 의존(depends_on … required: false)은 건너뛴다. 파일을 계층별로 나누면 Compose 가 "undefined service"
+#   로 거부하므로(2026-10-28 v5.2.0 확인) 한 파일에 둔다. 결정 docs/decisions/0016-dist-compose-profiles.md
+# - 호스트 포트 기본값은 전부 127.0.0.1. 바깥에 보이려면 OHT_*_BIND_IP 에 그 노트북의 LAN IP 를 직접 적는다(0.0.0.0 금지).
+#   호스트 간에는 로그 원문이 흐르므로 격리된 시험 LAN 에서만 띄운다(대외비 §0).
+# - Kafka · ClickHouse 데이터는 project 전용 named volume 이 기본(QA-904 2026-10-28: Windows bind mount 경유 Kafka 가 503 의
+#   주요 환경 요인). 원문이 들어갈 수 있는 나머지 상태는 ${OHT_DIST_SCRATCH} 아래 bind. `down -v` 로 지우지 않는다.
+# - 자원값(힙 · mem_limit · 유입 상한 · store 동시성)의 기본은 compose.lb.scale.yml 과 같다. 전용 노트북에서는 env 예시의
+#   출발값으로 올린다. 숫자는 측정 전 출발값이며 튜닝값이 아니다.
+# - 포트 기본값 18600 · 19692 · 18623 · 12620 은 oht-lb(180xx/191xx) · oht-lb-scale(18100/19292/18323) · QA-915(185xx/195xx)
+#   · SRV-208-all(18400/19492/18523) 과 겹치지 않는다.
+
+name: oht-dist
+
+x-backend-common: &backend-common
+  image: ${OHT_DIST_BACKEND_IMAGE:-oht-dist-backend:local}
+  build:
+    context: ../backend
+    dockerfile: ../infra/backend/Dockerfile
+  pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+  restart: on-failure
+
+services:
+  # ── Spring 계층 (profile app) ───────────────────────────────────────────
+  lb:
+    profiles: [app]
+    build:
+      context: ../frontend
+      dockerfile: ../infra/frontend/Dockerfile
+      args:
+        NGINX_IMAGE: ${OHT_LB_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    image: ${OHT_DIST_LB_IMAGE:-oht-dist-lb:local}
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    environment:
+      NGINX_ENVSUBST_FILTER: ^OHT_LB_
+      # LB · ingest · api 는 같은 노트북(한 profile). ingest 만 다른 노트북으로 떼는 것은 이번 범위 밖.
+      OHT_LB_INGEST_UPSTREAM: ingest:8080
+      OHT_LB_API_UPSTREAM: api:8080
+      # OPS-817 · 배치 C′ 에서 LB 가 다른 PC(G)에 있으면 이 파일의 lb 는 뜨지 않는다(split-s2). 1대 · 배치 B 에서는 위 한 대 그대로.
+      OHT_LB_INGEST_UPSTREAMS: ${OHT_LB_INGEST_UPSTREAMS:-}
+      OHT_LB_API_UPSTREAMS: ${OHT_LB_API_UPSTREAMS:-}
+      OHT_LB_UPSTREAM_MAX_FAILS: ${OHT_LB_UPSTREAM_MAX_FAILS:-1}
+      OHT_LB_UPSTREAM_FAIL_TIMEOUT: ${OHT_LB_UPSTREAM_FAIL_TIMEOUT:-10s}
+      OHT_LB_RESOLVER: ${OHT_LB_RESOLVER:-127.0.0.11}
+      OHT_LB_PROXY_CONNECT_TIMEOUT: ${OHT_LB_PROXY_CONNECT_TIMEOUT:-3s}
+      OHT_LB_PROXY_SEND_TIMEOUT: ${OHT_LB_PROXY_SEND_TIMEOUT:-30s}
+      OHT_LB_PROXY_READ_TIMEOUT: ${OHT_LB_PROXY_READ_TIMEOUT:-30s}
+      OHT_LB_CLIENT_BODY_TIMEOUT: ${OHT_LB_CLIENT_BODY_TIMEOUT:-30s}
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./lb/templates:/etc/nginx/templates:ro
+      # OPS-817 · upstream 블록 렌더링(기동 때 conf.d 에 생성). 공식 entrypoint 가 이름순으로 실행한다.
+      - ./lb/docker-entrypoint.d/25-oht-upstreams.sh:/docker-entrypoint.d/25-oht-upstreams.sh:ro
+    # /var/cache/nginx(본문 · 응답 임시 파일, 원문 포함 가능)는 Windows bind mount 대신 tmpfs. 디스크에 남지 않고
+    # bind mount 의 파일 생성 · 삭제 비용을 피한다(QA-916). 512k 를 넘는 본문만 여기 오므로 256 MiB 면 충분하다.
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx:size=256m
+    ulimits:
+      nofile: { soft: 16384, hard: 16384 }
+    ports:
+      # 차량(Fluent Bit)과 조회 화면의 진입점. 분산 시험은 이 노트북의 LAN IP 로 바인드한다.
+      - "${OHT_LB_BIND_IP:-127.0.0.1}:${OHT_LB_PORT:-18600}:80"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      ingest-1: { condition: service_started }
+      api: { condition: service_started }
+    restart: unless-stopped
+
+  ingest-1:
+    <<: *backend-common
+    profiles: [app]
+    environment:
+      SPRING_PROFILES_ACTIVE: ingest
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: ${OHT_DIST_INGEST_JAVA_OPTS:--Xms128m -Xmx384m}
+      # SRV-201 유입 상한. 힙을 올리면 같이 올린다(요청 1건 힙 ≈ 해제 후 바이트 × 4). 기본은 ingest 역할 프로파일 값과 같다.
+      OHT_INGEST_MAX_CONCURRENT_REQUESTS: ${OHT_DIST_INGEST_MAX_REQUESTS:-64}
+      OHT_INGEST_MAX_IN_FLIGHT_BYTES: ${OHT_DIST_INGEST_MAX_INFLIGHT_BYTES:-67108864}
+      # SRV-215 위치 전용 토픽 복사(oht.live.v1). 실시간 스위치를 따르고, OHT_LIVE_TAP_ENABLED로 복사만 끌 수 있다(되돌릴 때).
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TAP_ENABLED:
+    mem_limit: ${OHT_DIST_INGEST_MEM_LIMIT:-512m}
+    networks:
+      default:
+        aliases: [ingest]
+    depends_on:
+      kafka: { condition: service_healthy, required: false }
+
+  ingest-2:
+    <<: *backend-common
+    profiles: [scale2]
+    environment:
+      SPRING_PROFILES_ACTIVE: ingest
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: ${OHT_DIST_INGEST_JAVA_OPTS:--Xms128m -Xmx384m}
+      OHT_INGEST_MAX_CONCURRENT_REQUESTS: ${OHT_DIST_INGEST_MAX_REQUESTS:-64}
+      OHT_INGEST_MAX_IN_FLIGHT_BYTES: ${OHT_DIST_INGEST_MAX_INFLIGHT_BYTES:-67108864}
+      # SRV-215 위치 전용 토픽 복사(oht.live.v1). 실시간 스위치를 따르고, OHT_LIVE_TAP_ENABLED로 복사만 끌 수 있다(되돌릴 때).
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TAP_ENABLED:
+    mem_limit: ${OHT_DIST_INGEST_MEM_LIMIT:-512m}
+    networks:
+      default:
+        aliases: [ingest]
+    depends_on:
+      kafka: { condition: service_healthy, required: false }
+
+  store:
+    <<: *backend-common
+    profiles: [app]
+    environment: &store-env
+      SPRING_PROFILES_ACTIVE: store
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+      OHT_STORE_CLICKHOUSE_URL: ${OHT_DIST_CLICKHOUSE_URL:-http://clickhouse:8123}
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: ${OHT_DIST_STORE_JAVA_OPTS:--Xms128m -Xmx512m}
+      # BUF-309: 저장 워커 기본 12개(파티션 24 ÷ store 수 이하). 배치는 application.yaml의 3000건.
+      OHT_PIPELINE_CONCURRENCY: ${OHT_DIST_STORE_CONCURRENCY:-12}
+      # BUF-303 격리(기본 켜짐). 끄려면 셸에서 OHT_PIPELINE_QUARANTINE_ENABLED=false. 빈 값으로 두면 시작에 실패하므로 값 없는 키로 둔다.
+      OHT_PIPELINE_QUARANTINE_ENABLED:
+      OHT_PIPELINE_QUARANTINE_RETENTION:
+    volumes:
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/store
+        target: /var/lib/oht-backend
+        bind: { create_host_path: true }
+    mem_limit: ${OHT_DIST_STORE_MEM_LIMIT:-768m}
+    depends_on:
+      kafka: { condition: service_healthy, required: false }
+      clickhouse: { condition: service_healthy, required: false }
+
+  store-2:
+    <<: *backend-common
+    # OPS-817 배치 C′(결정 0038) · 두 번째 Kafka 샤드(S2)를 소비하는 store. 설정은 store 와 같고(anchor) bootstrap 만 다르다.
+    # D 에서만 --profile store2-on-d 로 뜬다(compose.dist.split-d.yml). 1대 · 배치 B 에서는 뜨지 않는다.
+    profiles: [store2-on-d]
+    environment:
+      <<: *store-env
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP_2:-kafka:9092}
+    volumes:
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/store-2
+        target: /var/lib/oht-backend
+        bind: { create_host_path: true }
+    mem_limit: ${OHT_DIST_STORE_MEM_LIMIT:-768m}
+    depends_on:
+      kafka: { condition: service_healthy, required: false }
+      clickhouse: { condition: service_healthy, required: false }
+
+  api:
+    <<: *backend-common
+    profiles: [app]
+    environment:
+      SPRING_PROFILES_ACTIVE: api
+      # DSH-516 실시간 위치: api 역할이 ingest가 복사한 oht.live.v1을 그룹 없이 읽는다(SRV-215 · 결정 0028). 기본 켜짐, 끄려면 OHT_LIVE_ENABLED=false.
+      # 원래 토픽 전체를 읽던 방식으로 되돌리려면 OHT_LIVE_TOPIC=oht.logs.v1 + OHT_LIVE_TAP_ENABLED=false.
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${OHT_DIST_KAFKA_BOOTSTRAP:-kafka:9092}
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TOPIC:
+      OHT_STORE_CLICKHOUSE_URL: ${OHT_DIST_CLICKHOUSE_URL:-http://clickhouse:8123}
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: ${OHT_DIST_API_JAVA_OPTS:--Xms128m -Xmx384m}
+      # OPS-818 실시간 위치 화면(SSE) 연결 상한(인스턴스당, 넘으면 503 LIVE_BUSY). 대시보드를 여럿이 보면 올린다.
+      OHT_LIVE_MAX_CONNECTIONS: ${OHT_DIST_LIVE_MAX_CONNECTIONS:-1000}
+      # OPS-818 레일 맵(DSH-514). 컨테이너 안 경로(아래 /opt/oht-map). 비우면 /api/v1/map 은 404 MAP_NOT_CONFIGURED(맵 끔).
+      OHT_MAP_PATH: ${OHT_DIST_MAP_PATH:-}
+      # DSH-531 3D 견학 모드 맵(bench/map3d/build_map3d.py 가 레일 맵에서 만든 map3d.json, 같은 /opt/oht-map 아래). 비우면 견학 모드만 꺼짐
+      OHT_MAP3D_PATH: ${OHT_DIST_MAP3D_PATH:-}
+      # DSH-524 조회 한 건의 ClickHouse 메모리 상한(바이트, 기본 256 MiB). 큰 테이블에서 로그 조회 검증(FINAL)이 241 로 실패하면 올린다.
+      OHT_STORE_CLICKHOUSE_QUERY_MAX_MEMORY_BYTES: ${OHT_DIST_API_QUERY_MAX_MEMORY_BYTES:-268435456}
+      # DSH-531 시연: 장비가 많으면 긴 구간 로그 추이 통계가 STATS_TIMEOUT 이 날 수 있다. 기본은 앱 기본값 그대로.
+      OHT_STORE_CLICKHOUSE_QUERY_TIMEOUT: ${OHT_DIST_API_QUERY_TIMEOUT:-10s}
+      OHT_STORE_CLICKHOUSE_QUERY_MAX_THREADS: ${OHT_DIST_API_QUERY_MAX_THREADS:-2}
+    # 맵 파일은 대외비라 저장소에 없다. 각 PC 의 data/ 아래 폴더를 읽기 전용으로 붙인다(없으면 빈 폴더가 생기고 맵은 꺼진 채).
+    volumes:
+      - type: bind
+        source: ${OHT_DIST_MAP_DIR:-../data/ohtsim/map}
+        target: /opt/oht-map
+        read_only: true
+        bind: { create_host_path: true }
+    mem_limit: ${OHT_DIST_API_MEM_LIMIT:-512m}
+    depends_on:
+      kafka: { condition: service_healthy, required: false }
+      clickhouse: { condition: service_healthy, required: false }
+
+  # ── Kafka 계층 (profile kafka) ───────────────────────────────────────────
+  kafka:
+    profiles: [kafka]
+    image: apache/kafka:4.3.1
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    environment:
+      # 다른 project 의 Kafka 데이터와 섞이지 않게 고유 cluster ID("ops814-dist-kfk1" 의 base64).
+      # OPS-817 배치 C′: S2 는 다른 샤드이므로 s.env 에서 다른 값을 준다(예시 4pc-server.env.example). 기존 볼륨의 ID 를 바꾸면 기동을 거부하므로 새 볼륨에서만.
+      CLUSTER_ID: ${OHT_DIST_KAFKA_CLUSTER_ID:-b3BzODE0LWRpc3Qta2ZrMQ}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:19092
+      # HOST 광고 주소 = 다른 노트북의 Spring 이 bootstrap 에 적는 값과 같아야 한다(LAN IP:호스트 포트).
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://${OHT_DIST_KAFKA_ADVERTISED_HOST:-127.0.0.1}:${OHT_DIST_KAFKA_HOST_PORT:-19692}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # 단일 브로커 · 복제 1. HA 가 아니다(3브로커는 BUF-302 오버레이 · 후속).
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: ${OHT_DIST_KAFKA_HEAP:--Xms256m -Xmx512m}
+    volumes:
+      # 기본 named volume. bind 로 비교하려면 OHT_DIST_KAFKA_DATA=../data/scratch/OPS-814/state/kafka
+      - ${OHT_DIST_KAFKA_DATA:-kafka-data}:/var/lib/kafka/data
+    ports:
+      - "${OHT_DIST_KAFKA_BIND_IP:-127.0.0.1}:${OHT_DIST_KAFKA_HOST_PORT:-19692}:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+  # ── ClickHouse 계층 (profile clickhouse) ─────────────────────────────────
+  clickhouse:
+    profiles: [clickhouse]
+    # 기본은 2026-10-26 Docker Hub `latest`(26.10.3.7, 사용자 결정 10/28). LTS 줄과 비교할 때는 env 로 바꾼다(26.8.36.3 · 26.3.62.3).
+    image: ${OHT_DIST_CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.10.3.7}
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    environment:
+      CLICKHOUSE_DB: oht
+      CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      # 로컬 시험 기본값. 실제 배포 비밀번호가 아니다(env 파일로 덮는다).
+      CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      # Windows bind mount 는 part rename 이 실패하므로 named volume(기존 규칙). Linux 호스트는 OHT_DIST_CLICKHOUSE_DATA 로 bind 가능.
+      - ${OHT_DIST_CLICKHOUSE_DATA:-clickhouse-data}:/var/lib/clickhouse
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/clickhouse-log
+        target: /var/log/clickhouse-server
+        bind: { create_host_path: true }
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+      # OPS-806 · 내장 Prometheus 출구(:9363, 같은 네트워크의 관측 에이전트만)
+      - ./clickhouse/config.d/prometheus.xml:/etc/clickhouse-server/config.d/zz-oht-prometheus.xml:ro
+      # 26.10 의 기본 응답 압축(ZSTD)을 backend client-v2 0.10.0 이 푸는 LZ4 로 되돌린다(파일 안 설명).
+      - ./dist/clickhouse/users.d/zz-oht-dist-network-compression.xml:/etc/clickhouse-server/users.d/zz-oht-dist-network-compression.xml:ro
+    ports:
+      - "${OHT_DIST_CLICKHOUSE_BIND_IP:-127.0.0.1}:${OHT_DIST_CLICKHOUSE_HOST_PORT:-18623}:8123"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+  # ── 1대 회귀용 Fluent Bit (profile agent) ────────────────────────────────
+  agent:
+    profiles: [agent]
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    environment:
+      OHT_DEVICE_ID: ${OHT_DEVICE_ID:-OHT-0001}
+      OHT_INGEST_HOST: lb
+      OHT_INGEST_PORT: "80"
+      OHT_AGENT_LOG_LEVEL: ${OHT_AGENT_LOG_LEVEL:-info}
+      OHT_AGENT_COMPRESS: ${OHT_AGENT_COMPRESS-gzip}
+    volumes:
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/runs
+        target: /logs
+        read_only: true
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/agent-db
+        target: /fluent-bit/db
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/agent-buffer
+        target: /fluent-bit/buffer
+        bind: { create_host_path: true }
+      - ../agent/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    ports:
+      - "127.0.0.1:${OHT_DIST_AGENT_HOST_PORT:-12620}:2020"
+    depends_on:
+      lb: { condition: service_healthy }
+      ingest-1: { condition: service_healthy }
+    # OPS-806 · 관측 에이전트 compose 의 서비스 이름도 agent 라 이름이 겹친다. 관측 대상은 이 별칭으로 긁는다.
+    networks:
+      default:
+        aliases: [oht-fluentbit]
+    restart: unless-stopped
+
+  lb-metrics:
+    # OPS-806 · LB 접근 로그(syslog UDP, lb 의 localhost:5140) → route · 상태코드 지표(:9464). lb 의 네트워크 이름공간을 같이 써서
+    # 관측 에이전트는 lb:9464 로 긁는다. lb 를 다시 만들면 이 컨테이너도 다시 띄워야 한다(이름공간이 바뀜).
+    profiles: [app]
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    network_mode: "service:lb"
+    volumes:
+      - ./lb/metrics:/fluent-bit/etc:ro
+    depends_on:
+      lb: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+  kafka-exporter:
+    # OPS-806 · Kafka 를 store 와 따로 본다(store 가 죽어도 lag · offset · ISR 이 보이게). :9308, 호스트에 열지 않음.
+    # 토픽 offset 증가율 = 기록 줄/초(LogPublisher 가 레코드 1건 = 메시지 1건으로 보낸다).
+    profiles: [kafka]
+    image: ${OHT_OBS_KAFKA_EXPORTER_IMAGE:-danielqsj/kafka-exporter:v1.9.0}
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    command:
+      - --kafka.server=kafka:9092
+      - --kafka.version=3.8.0
+      - '--topic.filter=^oht\..*'
+      - '--group.filter=^oht-.*'
+    depends_on:
+      kafka: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  clickhouse-data:

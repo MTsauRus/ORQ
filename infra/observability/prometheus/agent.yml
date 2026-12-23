@@ -1,0 +1,122 @@
+# OPS-811 · 노트북 에이전트(prometheus --agent) 설정 템플릿. OPS-806에서 수집 작업(job)을 늘렸다.
+# compose.obs-agent.yml(또는 QA-915가 만드는 compose/obs.yml)의 entrypoint 가 __REMOTE_URL__ · __HOST_LABEL__ · __AGENT_USER__ 를
+# env 값으로 바꿔 /tmp/agent.yml 에 쓴 뒤 실행한다. (Prometheus 는 설정 파일에서 환경변수를 치환하지 않는다.)
+#
+# - 작업마다 대상 파일 하나: /etc/prometheus/targets/<job>.yml (구성별 폴더 targets/<프로필>/ 을 통째로 마운트).
+#   자원 3종(cadvisor · node · container-info)은 /etc/prometheus/targets-resources/<job>.yml (targets-resources/on|off).
+#   대상이 없는 작업의 파일은 [] 다. 파일이 없으면 Prometheus 가 오류를 계속 찍으므로 항상 둔다.
+# - 대상이 설정돼 있는데 못 긁으면 up=0 → 대시보드에서 "관측 실패". 대상이 아예 없으면 up 계열 자체가 없다 → "미배치".
+# - 계열 수를 줄이려고 Fluent Bit · ClickHouse · cAdvisor · node 는 필요한 지표만 남긴다(metric_relabel keep). 원문 · 경로 라벨 없음.
+# - external_labels.host: 이 노트북 이름(main-1 · gen-1 · dist-q …). remote_write 때 붙는다.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 5s
+  external_labels:
+    host: __HOST_LABEL__
+
+scrape_configs:
+  # backend(ingest · store · api 또는 all). role 라벨은 대상 파일이 붙인다.
+  - job_name: oht-backend
+    metrics_path: /actuator/prometheus
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/oht-backend.yml']
+        refresh_interval: 30s
+
+  # Fluent Bit(장비별 1개). device · group 라벨은 대상 파일(QA-915 생성)이 붙인다. hostname 라벨(컨테이너 id)은 버린다.
+  - job_name: fluentbit
+    metrics_path: /api/v2/metrics/prometheus
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/fluentbit.yml']
+        refresh_interval: 30s
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'fluentbit_(input_records_total|input_bytes_total|input_files_opened_total|input_files_closed_total|input_files_rotated_total|input_storage_overlimit|input_ingestion_paused|output_proc_records_total|output_proc_bytes_total|output_retries_total|output_retries_failed_total|output_retried_records_total|output_dropped_records_total|output_errors_total|output_latency_seconds_bucket|output_latency_seconds_count|output_latency_seconds_sum|output_chunk_available_capacity_percent|output_upstream_busy_connections|storage_fs_chunks|storage_fs_chunks_down|logger_logs_total|process_start_time_seconds|build_info)'
+        action: keep
+      - regex: hostname
+        action: labeldrop
+
+  # LB 사이드카(nginx 접근 로그 → 지표). lb 컨테이너의 네트워크 이름공간을 같이 쓰므로 주소가 lb:9464 다.
+  - job_name: lb
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/lb.yml']
+        refresh_interval: 30s
+
+  # ClickHouse 내장 출구(:9363). 1,000개 넘는 계열 중 대시보드가 쓰는 것만 남긴다.
+  - job_name: clickhouse
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/clickhouse.yml']
+        refresh_interval: 30s
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        # QA-916: CPU(OS*Normalized) · 파일 읽기 · 쓰기 · 병합 풀 크기 · 조회가 읽은 행 · 테이블 크기 · 메모리 한도 초과를 더했다(26.10 에서 이름 확인).
+        regex: 'ClickHouse(ProfileEvents_(InsertedRows|InsertedBytes|InsertQuery|SelectQuery|Query|FailedQuery|FailedInsertQuery|FailedSelectQuery|DelayedInserts|RejectedInserts|DelayedInsertsMilliseconds|MergedRows|Merge|QueryTimeMicroseconds|InsertQueryTimeMicroseconds|SelectQueryTimeMicroseconds|SelectedRows|SelectedBytes|ReadBufferFromFileDescriptorReadBytes|WriteBufferFromFileDescriptorWriteBytes|QueryMemoryLimitExceeded)|Metrics_(Query|Merge|PartsActive|DelayedInserts|HTTPConnection|TCPConnection|MemoryTracking|BackgroundMergesAndMutationsPoolTask|BackgroundMergesAndMutationsPoolSize)|AsyncMetrics_(MaxPartCountForPartition|TotalPartsOfMergeTreeTables|OSMemoryAvailable|OSMemoryTotal|CGroupMemoryTotal|CGroupMemoryUsed|FilesystemMainPathAvailableBytes|FilesystemMainPathTotalBytes|Uptime|OSUserTimeNormalized|OSSystemTimeNormalized|OSIOWaitTimeNormalized|TotalBytesOfMergeTreeTables|TotalRowsOfMergeTreeTables))'
+        action: keep
+
+  # kafka-exporter(:9308). store 와 따로 Kafka 를 본다(store 가 죽어도 lag · offset 이 보이게).
+  - job_name: kafka
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/kafka.yml']
+        refresh_interval: 30s
+
+  # 발생기 실행기 숫자(:9187, bench/obs/runner_exporter.py).
+  - job_name: runner
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/runner.yml']
+        refresh_interval: 30s
+
+  # cAdvisor: 컨테이너별 CPU · 메모리 · OOM. Docker Desktop(containerd 저장소)에서는 id="/docker/<id>" 만 붙어
+  # container-info 의 oht_container_info 와 id 로 조인한다.
+  # 네트워크(2026-11-05 확인): Docker Desktop 의 cAdvisor 는 컨테이너별 네트워크를 내지 않고 VM 전체(id="/")만 인터페이스별로 낸다.
+  # node-exporter 는 자기 컨테이너 NIC 만 봐서 0 이다. 그래서 id="/" 의 eth0(VM 이 LAN 과 주고받는 실제 바이트)만 남긴다 —
+  # S 에서 수신 = G→LB, D 에서 수신 = Kafka→store 실측. 다른 인터페이스(br-* 브리지 · services1)는 PC 안 통신이라 버린다.
+  - job_name: cadvisor
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets-resources/cadvisor.yml']
+        refresh_interval: 30s
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'container_(cpu_usage_seconds_total|cpu_cfs_throttled_seconds_total|memory_working_set_bytes|spec_memory_limit_bytes|oom_events_total|network_receive_bytes_total|network_transmit_bytes_total|network_receive_packets_dropped_total|network_transmit_packets_dropped_total|start_time_seconds)'
+        action: keep
+      # 컨테이너(/docker/…) 전부, 또는 VM 전체(id="/")의 eth0 네트워크 계열만.
+      - source_labels: [id, __name__, interface]
+        separator: ';'
+        regex: '/docker/.+;.*;.*|/;container_network_[a-z_]+;eth0'
+        action: keep
+      - regex: 'name|image'
+        action: labeldrop
+
+  # node-exporter: Docker VM 전체(Docker Desktop 이면 WSL VM, Linux 면 호스트).
+  - job_name: node
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets-resources/node.yml']
+        refresh_interval: 30s
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'node_(memory_MemTotal_bytes|memory_MemAvailable_bytes|cpu_seconds_total|load1|filesystem_avail_bytes|filesystem_size_bytes|network_receive_bytes_total|network_transmit_bytes_total|network_receive_drop_total|network_transmit_drop_total|network_receive_errs_total|network_transmit_errs_total|disk_io_time_seconds_total|pressure_memory_waiting_seconds_total|pressure_cpu_waiting_seconds_total|boot_time_seconds)'
+        action: keep
+
+  # 컨테이너 id → 이름 · compose 서비스 · 장비(infra/observability/exporters/container_info.py).
+  - job_name: container-info
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets-resources/container-info.yml']
+        refresh_interval: 30s
+
+  # 에이전트 자신. O 에서 up{job="agent",host="…"} 이 멈추면 "대상이 죽은 것"이 아니라 "에이전트 · 전송이 끊긴 것"이다.
+  # prometheus_remote_storage_* 로 O 까지 밀리는지(대기 · 실패) 본다.
+  - job_name: agent
+    static_configs:
+      - targets: ['localhost:9090']
+
+remote_write:
+  - url: __REMOTE_URL__
+    basic_auth:
+      username: __AGENT_USER__
+      password_file: /etc/prometheus/secrets/agent.password
+    queue_config:
+      # 기본값에 가깝게 둔다. 429/5xx 는 재시도, 4xx(401 포함)는 폐기.
+      max_shards: 5
+      capacity: 10000
+      max_samples_per_send: 2000
+      batch_send_deadline: 5s
+      min_backoff: 30ms
+      max_backoff: 5s

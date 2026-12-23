@@ -1,0 +1,146 @@
+# OPS-819 · 대시보드 화면(LB PC 등에서 내부망 공개, 수집 LB 와 별도 컨테이너 · 포트) 서버 블록 템플릿. infra/compose.dash.yml 이 마운트한다.
+# 공식 nginx 이미지 entrypoint(20-envsubst-on-templates.sh)가 /etc/nginx/templates/*.template 을 /etc/nginx/conf.d/ 로
+# 렌더링한다. compose 가 NGINX_ENVSUBST_FILTER=^OHT_DASH_ 를 넣으므로 OHT_DASH_* 만 치환되고 Nginx 변수($host …)는 남는다.
+#
+# 분기(LB 템플릿 infra/lb/templates/default.conf.template 과 같은 조회 경로 목록, 수집은 뺀다):
+#   조회 api 경로(목록 · 요약 · 검색 · 상세 · 앞뒤 · 노이즈 · 지도 · 장비 · 로그 스트림 · 실시간 위치) → oht_dash_api(S1 · S2 api)
+#   POST /api/v1/logs(수집) · 그 밖의 /api/* · /actuator*                             → 404/405, upstream 전달 없음
+#   /healthz                                                                          → Nginx 생존만 200
+#   그 밖의 경로                                                                       → 정적 화면 + SPA fallback
+# 접근 통제는 호스트(Windows) 방화벽의 허용 IP 로 한다. Docker 포트 프록시를 지나 nginx 에는 원래 주소가 오지 않는다.
+
+# upstream oht_dash_api 는 여기 없다. OPS-821 부터 docker-entrypoint.d/25-oht-dash-upstream.sh 가 기동 때
+# /etc/nginx/conf.d/00-oht-dash-upstream.conf 로 만든다(OHT_DASH_API_UPSTREAMS 에 host:port 를 공백으로 여러 개 — 배치 C′ 클러스터는
+# S1 · S2 의 LAN IP:18081. 한 대만 적으면 예전과 같다).
+
+map $request_method $oht_dash_get {
+    GET     oht_dash_api;
+    HEAD    oht_dash_api;
+    default "";
+}
+map $request_method $oht_dash_search {
+    GET     oht_dash_api;
+    HEAD    oht_dash_api;
+    POST    oht_dash_api;
+    default "";
+}
+map $request_method $oht_dash_post {
+    POST    oht_dash_api;
+    default "";
+}
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # 화면이 보내는 본문은 검색 조건뿐이다(수집 본문은 받지 않는다).
+    client_max_body_size 256k;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_connect_timeout ${OHT_DASH_PROXY_CONNECT_TIMEOUT};
+    proxy_read_timeout    ${OHT_DASH_PROXY_READ_TIMEOUT};
+    # OPS-821: api 한 대가 실패하면(연결 실패 · 응답 전에 끊김 · 연결/전송 시간 초과) 그 요청을 다른 api 로 한 번 더 보낸다.
+    # 조회만 받으므로 POST 검색을 다시 보내도 부작용이 없다(non_idempotent). 첫 시도부터 10 s 가 지난 요청(오래 걸리는 검색의
+    # read timeout)은 넘기지 않는다 — 무거운 검색을 두 api 에 두 번 돌리지 않게. 503 · 4xx 같은 응답도 넘기지 않는다.
+    proxy_next_upstream error timeout non_idempotent;
+    proxy_next_upstream_tries 2;
+    proxy_next_upstream_timeout 10s;
+    error_page 502 @dash_502;
+    error_page 504 @dash_504;
+
+    gzip on;
+    gzip_types application/json application/javascript text/css image/svg+xml;
+    gzip_min_length 1024;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # 목록 조회(GET)만. 같은 경로의 POST 는 수집이라 화면 서버에서는 받지 않는다.
+    location = /api/v1/logs {
+        default_type application/json;
+        if ($oht_dash_get = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"dash"}\n';
+        }
+        proxy_pass http://$oht_dash_get;
+    }
+
+    location = /api/v1/logs/search {
+        default_type application/json;
+        if ($oht_dash_search = "") {
+            add_header Allow "GET, HEAD, POST" always;
+            return 405 '{"error":"method_not_allowed","source":"dash"}\n';
+        }
+        proxy_pass http://$oht_dash_search;
+    }
+
+    location ~ ^/api/v1/logs/(failures/search|search/legacy|search/stats|failures/search/stats)$ {
+        default_type application/json;
+        if ($oht_dash_post = "") {
+            add_header Allow "POST" always;
+            return 405 '{"error":"method_not_allowed","source":"dash"}\n';
+        }
+        proxy_pass http://$oht_dash_post;
+    }
+
+    # FIX-1111 실시간 위치 폴링(live/poll, 화면 기본 — SSE 대신 1초마다)은 상태 없는 조회 GET이라 다른 조회처럼 나눠 보낸다(gzip).
+    location ~ ^/api/v1/(logs/(summary|detail|context|noise)|map|map3d|live/poll|devices(/summary|/[A-Za-z0-9][A-Za-z0-9._-]*/parts)?)$ {
+        default_type application/json;
+        if ($oht_dash_get = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"dash"}\n';
+        }
+        proxy_pass http://$oht_dash_get;
+    }
+
+    # SSE(로그 스트림 · DSH-516 실시간 위치). 버퍼링하면 화면이 멈춘 것처럼 보인다. api 하트비트(2 s)가 read timeout 안에 온다.
+    location ~ ^/api/v1/(logs/stream|live/(snapshot|stream))$ {
+        if ($oht_dash_get = "") {
+            add_header Allow "GET, HEAD" always;
+            return 405 '{"error":"method_not_allowed","source":"dash"}\n';
+        }
+        proxy_buffering off;
+        proxy_cache off;
+        # DSH-530 실시간 위치 SSE 도 gzip. 버퍼링을 끈 프록시는 api 가 보낸 조각마다 flush 표시를 붙이고, gzip 은 그때마다
+        # 동기 flush 해 바로 내보낸다(200 ms delta · 2 s 하트비트가 늦지 않음 — 측정은 DSH-530 result). JSON 이라 크기가 크게 준다.
+        gzip on;
+        gzip_types text/event-stream application/json;
+        gzip_min_length 0;
+        proxy_pass http://$oht_dash_get;
+    }
+
+    location /api/ {
+        default_type application/json;
+        return 404 '{"error":"not_found","source":"dash"}\n';
+    }
+
+    location ^~ /actuator {
+        default_type application/json;
+        return 404 '{"error":"not_found","source":"dash"}\n';
+    }
+
+    location @dash_502 {
+        default_type application/json;
+        return 502 '{"error":"bad_gateway","source":"dash"}\n';
+    }
+
+    location @dash_504 {
+        default_type application/json;
+        return 504 '{"error":"gateway_timeout","source":"dash"}\n';
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

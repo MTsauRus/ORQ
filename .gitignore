@@ -1,0 +1,67 @@
+# ── 대외비 (OPS-808) ───────────────────────────────────────────
+# 기업 제공 시뮬레이터 · 생성 로그 · 실로그 · 레일 맵은 전부 data/ 아래에만 두고, data/ 는 통째로 추적하지 않는다.
+# README 만 예외. 규칙은 docs/CONVENTION.md §0.
+data/*
+!data/README.md
+*.log
+*.log.*
+*.gz
+*.zst
+*.parquet
+.claude
+# ── 비밀 ───────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.ppk
+*.key
+# OPS-811 관측 서버 · 에이전트의 실제 비밀 파일(web.yml bcrypt · 평문 비밀번호). 공개 예시는 secrets.example/ 에만.
+infra/observability/secrets/
+# OPS-814 분산 배치의 실제 env(LAN IP · 비밀번호). 공개 예시는 *.env.example 만.
+infra/dist/*.env
+
+# ── 개인 도구 ──────────────────────────────────────────────────
+# .claude/ 는 개인 영역이지만 팀 공용 AI 지침(.claude/CLAUDE.md)만 추적한다. 개인 지침은 CLAUDE.local.md 에.
+.claude/*
+!.claude/CLAUDE.md
+CLAUDE.local.md
+.idea/
+.vscode/
+*.iml
+
+# ── 빌드 산출물 ────────────────────────────────────────────────
+backend/build/
+backend/.gradle/
+backend/out/
+frontend/node_modules/
+frontend/dist/
+ai/.venv/
+ai/__pycache__/
+**/__pycache__/
+bench/results/
+/verify-logs/
+
+# ── 오프라인 번들 (수백 MB 이미지 tar) ──────────────────────────
+infra/offline/images/
+
+# ── OS ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.lnk
+
+# ── 디자인 훅 설정 (개인 도구) ─────────────────────────────────
+.impeccable/
+
+# QA-916 Rust 이미지 tar(bench\kit\Rust 이미지 만들기.cmd -Save · 이미지 넣기.cmd 입력). 수백 MB 라 Git 에 넣지 않는다.
+bench/kit/docker-images/
+
+# OPS-817 발생기 LB 의 실제 env(LAN IP). 공개 예시는 infra/lb/examples/*.env.example 만.
+infra/lb/*.env
+
+# 2026-11-09: 실험 기록 옆에 붙이는 Prometheus 보관 zip(지표 원본)은 레포에 올리지 않는다(원본은 data/obs-archive, 공용 문서엔 수치만 — convention 00 · 실험내역 규칙)
+docs/실험내역/**/*.zip
+# DSH-530 화면 측정 · 보기용 빌드 결과(bench/frontend/lag/run.mjs --dist)
+bench/frontend/lag/dist-*/
+bench/frontend/lag/shots/

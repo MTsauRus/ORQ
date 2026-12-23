@@ -1,0 +1,75 @@
+# OPS-811 · 관측 서버(EC2) — Prometheus(remote_write 수신) + Grafana.
+#   docker compose --env-file infra/observability/obs.env.example -p oht-obs -f infra/compose.observability.yml up -d
+#   실제 배포는 obs.env.example 을 복사한 .env 와 secrets/ 폴더(Git 제외)로 띄운다. 절차: docs/infra/OPS-811-observability.md
+#
+# - 파이프라인(LB · backend · Kafka · ClickHouse)은 여기 없다. 노트북의 에이전트(infra/compose.obs-agent.yml)가 지표를 밀어 올린다.
+# - 기본 바인드는 127.0.0.1. 바깥에서는 SSH 터널(ssh -L 3000:127.0.0.1:3000 · -L 9090:127.0.0.1:9090)로만 보인다.
+# - Prometheus 는 web.yml 의 basic auth 를 모든 경로에 건다(쓰기 · 조회 · /metrics 전부). 계정 둘(agent · grafana)은 권한이 같다.
+# - 데이터는 프로젝트 전용 named volume. `down -v` 는 관측 이력 · Grafana 설정을 지우므로 쓰지 않는다(stop / start).
+# - 이미지는 정확한 태그로 고정한다(digest 는 obs.env.example 주석).
+
+name: oht-obs
+
+services:
+  prometheus:
+    image: ${OHT_OBS_PROMETHEUS_IMAGE:-prom/prometheus:v3.13.5}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.config.file=/etc/prometheus/secrets/web.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${OHT_OBS_RETENTION:-30d}
+      - --storage.tsdb.retention.size=${OHT_OBS_RETENTION_SIZE:-5GB}
+    volumes:
+      - ./observability/prometheus/server.yml:/etc/prometheus/prometheus.yml:ro
+      - ${OHT_OBS_SECRETS_DIR:-./observability/secrets.example}:/etc/prometheus/secrets:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${OHT_OBS_BIND_IP:-127.0.0.1}:${OHT_OBS_PROMETHEUS_PORT:-9090}:9090"
+    # healthcheck 없음: /-/healthy 도 basic auth 뒤라 이미지 안 도구로 간단히 찌를 수 없다. 준비 여부는 bench/obs/verify_observability.py 가 계정으로 확인한다.
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+  grafana:
+    image: ${OHT_OBS_GRAFANA_IMAGE:-grafana/grafana:12.4.13}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${OHT_OBS_GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${OHT_OBS_GRAFANA_ADMIN_PASSWORD:?set OHT_OBS_GRAFANA_ADMIN_PASSWORD}
+      # 익명은 Viewer: 대시보드 조회만. Explore · 저장 · 생성 · 삭제는 로그인(관리자)이 필요하다.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # 바깥 호출 끔(오프라인 · 폐쇄망 대비).
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      # provisioning/datasources/prometheus.yml 이 ${VAR} 로 읽는 값.
+      OHT_OBS_GRAFANA_DS_USER: ${OHT_OBS_GRAFANA_DS_USER:-grafana}
+      OHT_OBS_GRAFANA_DS_PASSWORD: ${OHT_OBS_GRAFANA_DS_PASSWORD:?set OHT_OBS_GRAFANA_DS_PASSWORD}
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./observability/grafana/pipeline:/usr/share/grafana/public/oht-pipeline:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${OHT_OBS_BIND_IP:-127.0.0.1}:${OHT_OBS_GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      prometheus: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

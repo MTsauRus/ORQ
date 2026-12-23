@@ -1,0 +1,103 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.1'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'ssafy.a508'
+version = '0.0.1-SNAPSHOT'
+description = 'log-collector backend — 수집 서버 · 조회 API'
+
+// OPS-816 · 결정 0031: 컴파일 · 테스트 · 실행 모두 JDK 25(LTS). 실행 이미지(infra/backend/Dockerfile)도 25여야 한다(class 파일 69).
+// toolchain 자동 내려받기(foojay)는 오프라인 설치 대상이라 쓰지 않는다 — 설치된 JDK 25(JAVA_HOME 또는 Gradle이 찾는 위치)를 쓴다.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    // Spring Boot 4.1 호환. Swagger UI 자산을 JAR에 포함해 외부 CDN 없이 제공한다.
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
+    // 헬스체크 · 메트릭. 부하 테스트 때 JVM·스레드풀 지표를 여기서 뽑는다.
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // OPS-811: /actuator/prometheus 텍스트 노출. 자동설정은 starter-actuator 가 끌어오는 spring-boot-micrometer-metrics 에
+    // 이미 있고(PrometheusMetricsExportAutoConfiguration), 이 registry 클래스만 있으면 켜진다. 버전은 Boot BOM(micrometer-bom)이 관리.
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // OPS-809 프로토타입: Kafka 프로듀서/배치 컨슈머, ClickHouse client-v2(HTTP).
+    // 둘 다 시작할 때 접속하지 않아서 브로커 · DB 없이도 컨텍스트가 뜬다(테스트는 리스너 자동 시작을 끈다).
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+    implementation 'com.clickhouse:client-v2:0.10.0'
+    // DSH-503 조회: 동적 조건을 QueryDSL-SQL로 조립해 JDBC로 보낸다(api · all 역할만). 원조 com.querydsl은 5.1.0(2024-01)에서
+    // 멈춰 유지되는 OpenFeign 포크를 쓴다. clickhouse-jdbc는 위 client-v2와 같은 버전이어야 한다(내부에서 client-v2를 쓴다).
+    implementation 'io.github.openfeign.querydsl:querydsl-sql:7.7'
+    implementation 'com.clickhouse:clickhouse-jdbc:0.10.0'
+    implementation 'com.zaxxer:HikariCP'
+    // DSH-530 조회 캐시(메모리 구현, api · all 역할). 버전은 Boot BOM이 관리한다.
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    // JVM 안 KRaft 브로커(EmbeddedKafka). 저장 실패 중 offset이 commit되지 않는지를 Docker 없이 확인한다.
+    testImplementation 'org.springframework.boot:spring-boot-starter-kafka-test'
+    testCompileOnly 'org.projectlombok:lombok'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform {
+        // JVM 안에 브로커 3 · 컨트롤러 1을 띄우는 테스트(BUF-302 ISR 부족)는 무겁고 노트북 환경을 탄다.
+        // 기본 build를 막지 않도록 빼고 ./gradlew kafkaClusterTest 로 따로 돌린다.
+        excludeTags 'kafka-cluster'
+    }
+    // 서비스와 테스트의 시각 기준을 같게 둔다. 로그 event_time 정규화(SRV-203)가 시간대에 민감하다.
+    systemProperty 'user.timezone', 'Asia/Seoul'
+    // DSH-516: 공통 검증 데이터 경로를 바꿔 볼 때(./gradlew test -Doht.live.vectors=...). 기본은 frontend/scripts/fixtures 아래 파일
+    if (System.getProperty('oht.live.vectors')) {
+        systemProperty 'oht.live.vectors', System.getProperty('oht.live.vectors')
+    }
+}
+
+tasks.register('kafkaClusterTest', Test) {
+    description = 'JVM 안 3브로커 Kafka로 ISR 부족 시 수집이 503인지 확인한다(BUF-302). 기본 build에는 빠져 있다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'kafka-cluster'
+    }
+    systemProperty 'user.timezone', 'Asia/Seoul'
+}
+
+// OPS-816 · 결정 0031: JDK 24부터 라이브러리가 네이티브 코드를 불러오면(lz4-java · zstd-jni — Kafka · ClickHouse 압축)
+// "restricted method" 경고가 찍히고, 이후 JDK에서는 기본 거부로 바뀐다(JEP 472). 클래스패스 코드(ALL-UNNAMED)에 허용한다.
+// 실행 JAR은 manifest로 넣어 `java -jar`로 띄우는 모든 경로(compose · bench 도구 · 수동 실행)에 적용되고, 테스트 JVM은 인자로 같게 맞춘다.
+tasks.named('bootJar') {
+    manifest {
+        attributes 'Enable-Native-Access': 'ALL-UNNAMED'
+    }
+}
+
+tasks.withType(Test).configureEach {
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// 로그 스키마: 테스트는 항상 저장소의 샘플로, bootRun 은 저장소 밖의 실제 스키마(../data/schema)가 있으면 그것으로.
+tasks.withType(Test).configureEach {
+    environment 'OHT_SCHEMA_DIR', ''
+}
+
+tasks.named('bootRun') {
+    def schema = file('../data/schema')
+    if (System.getenv('OHT_SCHEMA_DIR') == null && schema.isDirectory()) {
+        environment 'OHT_SCHEMA_DIR', schema.absolutePath
+    }
+}

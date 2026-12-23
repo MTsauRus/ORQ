@@ -1,0 +1,86 @@
+# QA-901 전용 overlay — infra/compose.lb.scale.yml(SRV-208 역할 분리 구성) 위에 얹어 공용 · 다른 프로젝트와 섞이지 않는 실험 구성을 만든다.
+# 기존 infra 파일은 고치지 않는다. 경로는 첫 compose 파일(infra/) 기준이다.
+#
+#   docker compose --env-file bench/throughput/qa901.env.example -p oht-qa901 \
+#     -f infra/compose.lb.scale.yml -f bench/throughput/compose.qa901.yml up -d --build --wait kafka clickhouse ingest-1 store
+#
+# 격리
+#   - 프로젝트 oht-qa901: 컨테이너 · 네트워크(oht-qa901_default) · 이름 있는 볼륨(oht-qa901_*)이 모두 이 이름으로 붙는다.
+#   - Kafka · ClickHouse · 저장 워커 상태는 전부 이 프로젝트의 이름 있는 볼륨(SRV-208 · OPS-809 scratch 폴더를 쓰지 않음).
+#   - 백엔드 이미지는 oht-qa901-backend:local(SRV-208의 oht-srv208-backend:local 태그를 덮어쓰지 않는다).
+#   - 호스트 포트는 loopback의 18923(ClickHouse) · 18980(수집) · 18981(저장 health) · 19992(Kafka). 기존 구성과 겹치지 않는다.
+#   - 필요 없는 LB · Fluent Bit · 조회 API는 기본으로 띄우지 않는다(--profile lb --profile api / --profile agent).
+# 정리: docker compose … -p oht-qa901 down (볼륨까지 지우려면 이 프로젝트 이름을 확인한 뒤 사람이 -v를 붙인다)
+name: oht-qa901
+services:
+  lb:
+    profiles: [lb]
+    ports: !override
+    - 127.0.0.1:${QA901_LB_HOST_PORT:-18900}:80
+    volumes: !override
+    - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    - ./lb/templates:/etc/nginx/templates:ro
+    - lb-cache:/var/cache/nginx
+  lb-metrics:
+    # OPS-806이 lb 이름공간을 쓰는 지표 컨테이너를 추가했다. lb를 profile로 껐으니 같이 끈다(없으면 compose 설정 오류).
+    profiles: [lb]
+  agent:
+    profiles: [agent]
+    ports: !override
+    - 127.0.0.1:${QA901_AGENT_HOST_PORT:-12990}:2020
+  api:
+    profiles: [api]
+    image: oht-qa901-backend:local
+  kafka:
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://127.0.0.1:${QA901_KAFKA_HOST_PORT:-19992}
+      KAFKA_HEAP_OPTS: ${QA901_KAFKA_HEAP_OPTS:--Xms256m -Xmx512m}
+    ports: !override
+    - 127.0.0.1:${QA901_KAFKA_HOST_PORT:-19992}:19092
+    volumes: !override
+    - kafka-data:/var/lib/kafka/data
+  clickhouse:
+    ports: !override
+    - 127.0.0.1:${QA901_CLICKHOUSE_HOST_PORT:-18923}:8123
+    volumes: !override
+    - clickhouse-data:/var/lib/clickhouse
+    - clickhouse-log:/var/log/clickhouse-server
+    - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+    - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+    # part_log를 켠다(INSERT가 만든 part · 병합 사건을 관측). 이 프로젝트의 ClickHouse에만 들어간다.
+    - ../bench/throughput/clickhouse/qa901-system-logs.xml:/etc/clickhouse-server/config.d/zz-qa901-system-logs.xml:ro
+  ingest-1:
+    image: oht-qa901-backend:local
+    environment:
+      OHT_PIPELINE_PARTITIONS: ${QA901_PARTITIONS:-24}
+      JAVA_TOOL_OPTIONS: ${QA901_INGEST_JAVA_OPTS:--Xms128m -Xmx384m}
+    ports: !override
+    - 127.0.0.1:${QA901_INGEST_HOST_PORT:-18980}:8080
+  ingest-2:
+    image: oht-qa901-backend:local
+    environment:
+      OHT_PIPELINE_PARTITIONS: ${QA901_PARTITIONS:-24}
+  store:
+    image: oht-qa901-backend:local
+    environment:
+      # 아래 기본값은 dev 기본값과 같다(application.yaml · PipelineProperties). SRV-206 결과로 바꿀 때 env 파일만 고친다.
+      OHT_PIPELINE_PARTITIONS: ${QA901_PARTITIONS:-24}
+      OHT_PIPELINE_CONCURRENCY: ${QA901_STORE_CONCURRENCY:-1}
+      SPRING_KAFKA_CONSUMER_MAX_POLL_RECORDS: ${QA901_STORE_MAX_POLL_RECORDS:-500}
+      # Kafka 기본값(fetch.min.bytes 1 · fetch.max.wait.ms 500)과 같은 값을 명시. 묶음 크기 비교는 SRV-206 범위다.
+      SPRING_KAFKA_CONSUMER_FETCH_MIN_SIZE: ${QA901_STORE_FETCH_MIN_SIZE:-1B}
+      SPRING_KAFKA_CONSUMER_FETCH_MAX_WAIT: ${QA901_STORE_FETCH_MAX_WAIT:-500ms}
+      # lag · 파티션 위치 표본 주기(dev 기본 5s). 관측 해상도만 바꾼다.
+      OHT_PIPELINE_MONITOR_INTERVAL: ${QA901_MONITOR_INTERVAL:-1s}
+      JAVA_TOOL_OPTIONS: ${QA901_STORE_JAVA_OPTS:--Xms128m -Xmx512m}
+    ports: !override
+    - 127.0.0.1:${QA901_STORE_HOST_PORT:-18981}:8080
+    volumes: !override
+    - store-state:/var/lib/oht-backend
+    mem_limit: ${QA901_STORE_MEM_LIMIT:-768m}
+volumes:
+  clickhouse-data: {}
+  clickhouse-log: {}
+  kafka-data: {}
+  store-state: {}
+  lb-cache: {}

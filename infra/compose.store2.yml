@@ -1,0 +1,26 @@
+# BUF-303 시험용 오버레이 — 같은 backend 이미지를 하나 더 띄워 저장 워커 그룹(oht-store-v1)에 일꾼을 늘린다.
+# 재배정(한 인스턴스가 죽거나 다시 들어올 때 파티션 담당이 바뀌는 것) 중 유실 · 중복을 재기 위한 것이다.
+#   - 수집 요청은 받지 않는다. 에이전트 · 부하 생성기는 계속 backend:8080(호스트 18080)으로만 보낸다.
+#   - 역할 분리(SRV-208)가 아니다. 두 인스턴스 모두 한 JVM에 수신 · 저장 · 조회가 다 있다.
+#   - 같은 호스트의 컨테이너 2개라 HA가 아니다.
+#
+#   OHT_PIPELINE_CONCURRENCY=2 docker compose -p oht-prototype -f infra/compose.prototype.yml \
+#     -f infra/compose.store2.yml up -d --build kafka clickhouse backend backend-2
+services:
+  backend-2:
+    extends:
+      file: compose.prototype.yml
+      service: backend
+    ports: !override
+      - "127.0.0.1:${OHT_BACKEND2_HOST_PORT:-18081}:8080"
+    volumes: !override
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/state/backend-2
+        target: /var/lib/oht-backend
+        bind: { create_host_path: true }
+    # 결함 주입(halt-after-insert)은 backend에만 쓴다.
+    environment:
+      OHT_PIPELINE_HALT_AFTER_INSERT_MARKER: ""
+    depends_on:
+      kafka: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }

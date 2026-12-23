@@ -1,0 +1,12 @@
+<!-- OPS-814 · ClickHouse 26.10 부터 HTTP `compress=1` 응답의 기본 압축이 LZ4 → ZSTD 로 바뀌었다
+     (system.settings network_compression_method: 26.3.55.2 = LZ4, 26.10.3.7 = ZSTD, 2026-10-28 확인).
+     backend 의 clickhouse client-v2 0.10.0 은 서버 응답 압축을 LZ4 로만 푼다(ClickHouseLZ4InputStream) → health · 조회 전부 ClientException.
+     최신 이미지를 쓰면서 backend 를 바꾸지 않으려고 default 프로파일의 값을 예전 기본값(lz4)으로 되돌린다.
+     compose.dist.yml 만 이 파일을 users.d 에 마운트한다. 다른 compose(26.3 · 26.8)에는 영향이 없다. -->
+<clickhouse>
+    <profiles>
+        <default>
+            <network_compression_method>lz4</network_compression_method>
+        </default>
+    </profiles>
+</clickhouse>

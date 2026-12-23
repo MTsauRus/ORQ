@@ -1,0 +1,54 @@
+# 독립 ClickHouse 프로젝트. 실행·전환 절차: docs/infra/standalone-db.md
+# Docker Compose >= 2.24.4. 기존 compose.dist.yml과 합치지 않고 단독 실행한다.
+name: oht-db
+
+services:
+  clickhouse:
+    image: ${OHT_DB_IMAGE:?set OHT_DB_IMAGE to the existing DB image}
+    pull_policy: ${OHT_DIST_PULL_POLICY:-missing}
+    environment:
+      CLICKHOUSE_DB: oht
+      CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      # 로컬 시험 기본값. 실제 배포 비밀번호가 아니다(env 파일로 덮는다).
+      CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      # 기존 named volume을 external로 연결한다. 자동 생성·삭제하지 않는다.
+      - clickhouse-data:/var/lib/clickhouse
+      - type: bind
+        source: ${OHT_DIST_SCRATCH:-../data/scratch/OPS-814}/state/clickhouse-log
+        target: /var/log/clickhouse-server
+        bind: { create_host_path: true }
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+      # OPS-806 · 내장 Prometheus 출구(:9363, 같은 네트워크의 관측 에이전트만)
+      - ./clickhouse/config.d/prometheus.xml:/etc/clickhouse-server/config.d/zz-oht-prometheus.xml:ro
+      # 26.10 의 기본 응답 압축(ZSTD)을 backend client-v2 0.10.0 이 푸는 LZ4 로 되돌린다(파일 안 설명).
+      - ./dist/clickhouse/users.d/zz-oht-dist-network-compression.xml:/etc/clickhouse-server/users.d/zz-oht-dist-network-compression.xml:ro
+    ports:
+      - "${OHT_DIST_CLICKHOUSE_BIND_IP:-127.0.0.1}:${OHT_DIST_CLICKHOUSE_HOST_PORT:-18623}:8123"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    networks:
+      default:
+        aliases: [oht-db]
+    restart: unless-stopped
+
+volumes:
+  clickhouse-data:
+    external: true
+    name: ${OHT_DB_VOLUME:?set OHT_DB_VOLUME to the existing volume name}
+
+networks:
+  default:
+    external: true
+    name: ${OHT_DB_NETWORK:-oht-db-net}

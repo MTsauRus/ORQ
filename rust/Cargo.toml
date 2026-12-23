@@ -1,0 +1,21 @@
+[workspace]
+members = ["core", "metrics", "ingest", "store", "api", "map", "replay"]
+resolver = "2"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# arbitrary_precision: keep number tokens exactly (Jackson Int/Long/BigInteger/Double kinds).
+# float_roundtrip: correctly rounded floats, same bits as Java Double.parseDouble.
+# preserve_order: key order and "last duplicate wins in the first position" like Jackson ObjectNode.
+serde_json = { version = "1", features = ["raw_value", "unbounded_depth", "arbitrary_precision", "float_roundtrip", "preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+regex = { version = "1", default-features = false, features = ["std", "perf"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync"] }
+rdkafka = { version = "0.39", default-features = false, features = ["cmake-build", "zstd", "tokio"] }
+# matched-path: SRV-216 http_server_requests uri label = route template.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "matched-path"] }
+futures = "0.3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,16 @@
+# 공통 oht.ingest.*는 이 프로파일 또는 환경변수로 덮어쓴다.
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,kafkaProducer
+
+oht:
+  ingest:
+    # SRV-208: 지속 유입 부하의 후속 비교를 위해 ingest 역할의 동시 요청 한도를 64로 늘린다.
+    # 기존 32개 비교 결과와 구분한다.
+    max-concurrent-requests: 64
+    # 일정 유입·발생기 분산 시험을 위해 본문 합계 상한을 32 → 64 MiB로 늘린다.
+    # 후속 시험값이며, 기존 32 MiB 측정 결과와 구분한다. 요청당 전송·해제 후 상한은 유지한다.
+    max-in-flight-bytes: 67108864

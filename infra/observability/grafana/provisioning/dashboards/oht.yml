@@ -1,0 +1,16 @@
+# OPS-811 · 대시보드 폴더 자동 등록. infra/observability/grafana/dashboards/*.json 을 10초마다 다시 읽는다.
+# 새 대시보드는 JSON 을 그 폴더에 넣으면 된다(재기동 불필요). UI 에서 고친 것은 저장되지 않는다(allowUiUpdates: false) —
+# 정본은 파일이다. UI 에서 만든 뒤 "Export → JSON" 으로 내려받아 폴더에 넣는다.
+apiVersion: 1
+
+providers:
+  - name: oht
+    orgId: 1
+    folder: OHT
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

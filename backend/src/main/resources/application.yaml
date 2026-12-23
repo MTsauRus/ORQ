@@ -1,0 +1,243 @@
+spring:
+  profiles:
+    default: all
+    # BUF-303 격리 재투입 1회 실행은 store 역할 위에서 돈다(SRV-208: 실행 역할 없이 뜨지 않는다).
+    # SPRING_PROFILES_ACTIVE=quarantine-replay 하나만 줘도 store가 함께 켜진다.
+    group:
+      quarantine-replay: store
+  application:
+    name: log-collector
+
+  # 비밀값·호스트는 backend/.env 에서 읽는다(.env.example 복사). 실제 환경변수가 있으면 그쪽이 이긴다.
+  config:
+    import:
+      - optional:file:./.env[.properties]
+
+  # OPS-809: 기본값은 호스트에서 bootRun 할 때 infra/compose.prototype.yml 의 loopback 포트를 쓴다.
+  # compose 안에서는 SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092 로 덮는다.
+  kafka:
+    bootstrap-servers: localhost:19092
+    producer:
+      # 모든 ISR 기록 뒤 ACK. 재시도 중 브로커 쪽 중복 기록을 막는 idempotence는 HTTP 재전송 중복까지 막지 않는다.
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # BUF-301: 묶음(batch) 단위 zstd. Kafka에 쌓이는 바이트가 크게 줄고,
+      # 수신 응답 시간 · 서버 CPU는 늘지 않았다. 브로커는 받은 그대로 저장하고(토픽 compression.type=producer) 저장 워커가 푼다.
+      # 격리 발행 · 재투입 프로듀서도 이 설정을 물려받는다.
+      compression-type: zstd
+      properties:
+        enable.idempotence: true
+        # 브로커가 없을 때 send()가 막히는 시간. 요청 전체 대기(oht.ingest.publish-timeout)보다 짧게 둔다.
+        max.block.ms: 5000
+        request.timeout.ms: 10000
+        # ISR이 min ISR보다 적으면(NOT_ENOUGH_REPLICAS) 이 시간까지 재시도한 뒤 실패 → 503(BUF-302).
+        # 200은 이 값과 상관없이 모든 ACK 뒤에만 나간다. max.block 5s < delivery 15s < publish-timeout 20s로 두는 건
+        # 503을 준 요청의 레코드가 프로듀서 재시도로 뒤늦게 Kafka에 들어가는 일(재전송 중복)을 줄이려는 것이다.
+        delivery.timeout.ms: 15000
+        max.request.size: ${oht.pipeline.max-message-bytes}
+    consumer:
+      group-id: oht-store-v1
+      auto-offset-reset: earliest
+      # offset은 컨테이너가 저장 성공 뒤에만 commit한다.
+      enable-auto-commit: false
+      max-poll-records: 3000
+      # BUF-303: 바이트로 받아 저장 워커가 직접 해석한다. 문자열로 받으면 깨진 UTF-8이 바뀌어 원본 그대로 격리할 수 없다.
+      key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      properties:
+        max.partition.fetch.bytes: ${oht.pipeline.max-message-bytes}
+    listener:
+      type: batch
+      ack-mode: batch
+      # 동시성은 oht.pipeline.concurrency(리스너 어노테이션이 덮어쓰므로 여기 두지 않는다).
+      poll-timeout: 1s
+      auto-startup: ${OHT_PIPELINE_AUTO_STARTUP:true}
+    admin:
+      # oht.pipeline의 토픽 설정(retention · min ISR 등)을 이미 있는 토픽에도 시작할 때 맞춘다. 파티션은 늘리기만 한다.
+      modify-topic-configs: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  # DSH-516: Snapshot(5,000대 약 3~11 MB 추정)을 gzip으로. 다른 JSON 응답도 2 KiB를 넘으면 압축된다. SSE(text/event-stream)는 대상이 아니다.
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2KB
+  tomcat:
+    # QA-916: Tomcat 스레드 · 연결 지표(tomcat.threads.* · tomcat.connections.*)는 MBean 등록을 켜야 나온다.
+    mbeanregistry:
+      enabled: true
+
+# Swagger UI는 검증된 수집·조회 계약을 읽는다. 요청은 UI를 연 같은 서버로 보낸다.
+springdoc:
+  paths-to-match: /api/v1/**
+  swagger-ui:
+    url: /openapi.yaml
+    disable-swagger-default-url: true
+    validator-url: none
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      # /actuator/health/liveness — 프로세스 생존만 본다(compose healthcheck). 전체 /actuator/health는 DB·Kafka·워커 상태 포함.
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      # OPS-806: p95용 히스토그램. 버킷 수를 줄이려고 기대 범위를 둔다.
+      percentiles-histogram:
+        http.server.requests: true
+        oht.store.insert: true
+      minimum-expected-value:
+        http.server.requests: 1ms
+        oht.store.insert: 1ms
+      maximum-expected-value:
+        http.server.requests: 30s
+        oht.store.insert: 60s
+
+oht:
+  ingest:
+    source-root: ${OHT_INGEST_SOURCE_ROOT:/logs}
+    # 전송 바이트(압축 상태 그대로). LB client_max_body_size 8m(infra/lb/templates)과 같게 둔다.
+    max-body-bytes: 8388608
+    max-raw-bytes: 262144
+    publish-timeout: 20s
+    # SRV-201 gzip 해제 후 상한. 전송 상한과 같은 8 MiB → 압축 여부와 상관없이 요청 1건은 NDJSON 최대 8 MiB.
+    max-inflated-bytes: 8388608
+    # SRV-201 유입 상한(JVM 하나 기준, 넘으면 Kafka 발행 전 503 INGEST_BUSY). 부하 시험 전 초기값(QA-901/906에서 확정).
+    # 산식: 요청 1건 힙 ≈ 해제 후 바이트 × 4. all(힙 768 MiB): 약 500 MiB − 기본 사용 약 170 − 프로듀서 버퍼 32
+    #       − 저장 워커 poll 묶음 약 50 ≈ 250 MiB → ÷4 ≈ 62 → 64 MiB. ingest 역할도 후속 유입 시험을 위해 64 MiB.
+    max-concurrent-requests: 64
+    max-in-flight-bytes: 67108864
+  # BUF-302 큐. 환경변수로 덮는다(예 OHT_PIPELINE_PARTITIONS=48, OHT_PIPELINE_CONCURRENCY=4). 근거는 docs/impl/BUF-302_메시지_큐_완충/plan.md
+  pipeline:
+    topic: oht.logs.v1
+    # 파티션 = 저장 워커 병렬 상한. 24는 아키텍처 §3.2 출발값(비교 12 · 48). 늘리면 장비→파티션 배치가 바뀐다.
+    partitions: 24
+    # 브로커 1대 개발 구성. 3브로커 시험(infra/compose.kafka3.yml)은 3 · 2.
+    replication-factor: 1
+    min-insync-replicas: 1
+    # BUF-313 · 결정 0040: 7일 → 1일. 대수가 많고 복제를 두면 7일치는 디스크에 못 담는다.
+    # 1일은 저장 중단 · 밤사이 정지까지는 버티고, 하루 넘게 저장이 멈추면 미처리 레코드가 지워진다(경보로 잡는다).
+    # 디스크가 1일을 못 담으면 OHT_PIPELINE_RETENTION으로 더 줄인다. 바이트 한도는 미처리 레코드도 지우므로 계속 끈다(결정 0006).
+    retention: 1d
+    retention-bytes: -1
+    # BUF-309: 소비자 12개를 기본으로 사용한다.
+    concurrency: 12
+    retry-interval: 2s
+    max-message-bytes: 4194304
+    # lag · 최장 미처리 시간 · ISR · 보존 유실 표본 주기(health queue · oht.queue.* metrics). 0이면 끈다.
+    monitor-interval: 5s
+    halt-after-insert-marker: ${OHT_PIPELINE_HALT_AFTER_INSERT_MARKER:}
+    # BUF-303 봉투 결함 격리. 기본은 켠다(2026-10-26 담당자 결정): 결함 레코드를 격리 토픽에 쓰고 ACK를 받은 뒤 commit한다.
+    # 끄면(OHT_PIPELINE_QUARANTINE_ENABLED=false) BUF-302까지처럼 결함 레코드에서 저장 워커가 멈춘다. 형식은 API 명세 §4 제안.
+    # 근거는 docs/impl/BUF-303_소비_적재_격리_경계/plan.md · docs/decisions/0009
+    quarantine:
+      enabled: true
+      topic: oht.logs.quarantine.v1
+      partitions: 1
+      # 원 토픽 보존(7일) 이상이어야 한다. 재투입 전에 지워지면 유실이다. 원 토픽 보존을 늘리면 이것도 같이 늘린다.
+      retention: 30d
+      publish-timeout: 20s
+      # 재투입 실행기(프로필 quarantine-replay)만 쓴다. dry-run이면 세기만 한다.
+      replay:
+        dry-run: false
+        group: oht-quarantine-replay-v1
+  # DSH-516 실시간 위치 API(api · all 역할). 저장 그룹과 별개로 토픽을 그룹 없이 읽는다. 값은 제안서 v0.2 §9의 1단계 제안 — 계약 합의로 바뀐다.
+  # 근거 docs/impl/DSH-516_실시간_위치_API/plan.md
+  live:
+    # 기본 켜짐(개발 편의 — 로컬 스택에서 바로 실시간 차량이 보임). all 역할 한 JVM이면 저장 워커와 CPU를 나눠 쓰므로
+    # 대수가 많은 시험(수백 대 이상 · 처리량 측정)에서는 OHT_LIVE_ENABLED=false. 역할 분리 배포는 api 컨테이너에서만 돈다(docs/decisions/0026).
+    enabled: ${OHT_LIVE_ENABLED:true}
+    # SRV-215: 기본은 ingest가 복사한 위치 전용 토픽(결정 0028). 전체 토픽을 읽는 방식으로 되돌리려면
+    # OHT_LIVE_TOPIC=oht.logs.v1 + ingest OHT_LIVE_TAP_ENABLED=false — 모든 줄을 받아 봉투를 연다
+    # (0027 E10: 2,000대부터 재시작 뒤 따라잡지 못함). Rust ingest(SRV-214)는 복사하지 않으므로 그때도 원래 토픽.
+    topic: ${OHT_LIVE_TOPIC:${oht.live.tap.topic}}
+    # api 단독 프로필은 Kafka 자동 구성을 제외하므로 소비자가 이 값으로 직접 붙는다. compose는 SPRING_KAFKA_BOOTSTRAP_SERVERS로 덮는다.
+    bootstrap-servers: ${spring.kafka.bootstrap-servers}
+    # 시작 시 이 시간만큼 다시 읽어 상태를 세운다(= 프론트 commandValidMs). 따라잡는 동안 Snapshot은 503 LIVE_WARMING_UP. 0s면 끝에서 시작.
+    replay: ${OHT_LIVE_REPLAY:5m}
+    delta-interval: 200ms
+    heartbeat-interval: 2s
+    # DSH-530 관제 화면 연결 상한(인스턴스당). 연결마다 가상 스레드 하나 · 공유 프레임 참조 큐(256)라 1,000개도 메모리가 작다
+    max-connections: ${OHT_LIVE_MAX_CONNECTIONS:1000}
+    max-snapshot-concurrent: 4
+    # 연결당 송신 큐(메시지). 넘치면 느린 클라이언트로 보고 연결을 닫는다.
+    client-queue-size: 256
+    heard-interval: 2s
+    command-valid: 5m
+    go-keep: 8
+    dedupe-ring: 128
+    # SRV-215 위치 전용 토픽 복사(ingest · all 역할, 결정 0028). 위치 관련 줄은 그대로, 나머지는 요청마다 차량별 수신 요약 1건.
+    # best-effort(ACK 안 기다림 · 실패는 oht.live.tap.records 지표로만). 근거 docs/impl/SRV-215_위치_전용_토픽/plan.md
+    tap:
+      # 실시간 스위치를 끄면 복사도 꺼진다(대수가 많은 한 JVM 시험).
+      enabled: ${OHT_LIVE_TAP_ENABLED:${OHT_LIVE_ENABLED:true}}
+      topic: oht.live.v1
+      partitions: 6
+      # api 재생(replay 5m)보다 넉넉하게. Kafka는 세그먼트 단위로 지우므로 segment를 보존보다 짧게.
+      retention: 30m
+      segment: 5m
+      # 0 = 메타데이터가 없거나 버퍼가 차면 기다리지 않고 그 레코드를 버린다(수집 요청을 막지 않음).
+      max-block: 0ms
+  # DSH-505 장비 목록 · 상태(api · all 역할). 수신은 실시간 허브(oht.live), 저장 · 오류는 DB 최근 창. 근거 docs/impl/DSH-505_장비_목록_상태/plan.md
+  devices:
+    silent: ${OHT_DEVICES_SILENT:10s}
+    store-lag-hold: ${OHT_DEVICES_STORE_LAG_HOLD:30s}
+    error-window: 15m
+    store-window: 5m
+    cache-ttl: 2s
+    # DSH-524 상단 바 관제 상태: 30분 안 알람 2회 이상 = 주의, MAIN READY 5초 넘게 = 대기(실시간 허브 메모리 기준)
+    alarm-window: 30m
+    repeat-alarms: 2
+    ready-idle-after: 5s
+    # DSH-524 이상(오류 비율): 30초 안 ERROR · FATAL 줄이 0.2% 이상(그 창에 100줄 이상 받은 차량만). 근거 DeviceProperties
+    error-rate-window: 30s
+    error-rate: 0.002
+    error-rate-min-lines: 100
+    # DSH-524 5분 넘게 아무것도 받지 않은 장비는 목록 · 건수에서 뺀다(시험이 끝나면 전체 차량 0)
+    active-window: 5m
+  # DSH-530 조회 결과 캐시(api · all 역할). memory = JVM 메모리(Caffeine). redis 는 아직 구현이 없어 시작을 거절한다.
+  # 항목별 ttl 은 쓰는 쪽이 정한다(장비 상태는 oht.devices.cache-ttl).
+  cache:
+    type: ${OHT_CACHE_TYPE:memory}
+    max-entries: ${OHT_CACHE_MAX_ENTRIES:1000}
+    # 로그 검색 페이지(크기를 아는 값)의 추정 힙 바이트 상한 — 응답 JSON 바이트 x 4로 잰다(LogSearchCache)
+    max-bytes: ${OHT_CACHE_MAX_BYTES:64MB}
+  store:
+    clickhouse:
+      url: ${OHT_STORE_CLICKHOUSE_URL:http://localhost:18123}
+      user: ${OHT_STORE_CLICKHOUSE_USER:oht}
+      password: ${OHT_STORE_CLICKHOUSE_PASSWORD:oht_local_dev}
+      database: oht
+      table: logs_v2
+      # SRV-212 배치 INSERT 한 번의 전체 대기 상한(직렬화 · 요청 · 응답 · 응답 정리 포함). 넘으면 취소를 요청하고 같은 배치를 다시 시도한다.
+      insert-timeout: 30s
+      # insert-concurrency는 미지정 시 기존 consumer 수. 명시하면 consumer 수 이하로 INSERT를 제한하고
+      # 자리가 날 때까지 위 전체 deadline 안에서 기다린다. 로컬 비교는 환경변수로 12/4를 지정한다.
+      # 저장 전용 client(내부 재시도 0)의 연결 · 연결 풀 대기 상한. 조회 client는 바꾸지 않는다.
+      insert-connect-timeout: 5s
+      # insert-socket-timeout(socket 비활성 상한)은 비워 두면 min(20s, insert-timeout). 주면 insert-timeout 이하여야 한다.
+      query-timeout: ${OHT_STORE_CLICKHOUSE_QUERY_TIMEOUT:10s}
+      # 조회 실측 시 환경 변수로 조절한다. 공용 기본 한도는 유지한다.
+      query-max-memory-bytes: ${OHT_STORE_CLICKHOUSE_QUERY_MAX_MEMORY_BYTES:268435456}
+      query-max-threads: ${OHT_STORE_CLICKHOUSE_QUERY_MAX_THREADS:2}
+      # 연결 단계 실패(응답 없음 · 연결 시간 초과)만 다시 보낸다. 서버가 답한 시간 초과 · 메모리 초과는 다시 보내지 않는다(DSH-508, StoreConfig).
+      query-max-retries: ${OHT_STORE_CLICKHOUSE_QUERY_MAX_RETRIES:3}
+
+---
+# api 단독일 때만 Kafka 자동 구성(프로듀서 · 리스너 · admin)을 제외한다. store,api 또는 ingest,api 조합의 Kafka는 유지한다.
+# DSH-516 라이브 소비자는 자동 구성과 무관하게 oht.live.bootstrap-servers로 KafkaConsumer를 직접 만들므로 api 단독에서도 돈다.
+spring:
+  config:
+    activate:
+      on-profile: "api & !store & !ingest & !all"
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration

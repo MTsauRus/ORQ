@@ -1,0 +1,8 @@
+# OPS-806 · 수집 대상(file_sd). 프로필 = 이 폴더 이름(OHT_OBS_TARGETS). 대상이 없는 작업은 [] 로 둔다(파일은 항상 있어야 한다).
+# 프로필 dist-s2-api(OPS-817 배치 C′): S 노트북 compose.dist.yml + split-s.yml + split-s2.yml --profile app(-p oht-dist). LB 는 G, store 는 D 에 있어 여기 없다. api 는 이 PC(S1 · --profile api-on-this-s).
+- targets: ['ingest-1:8080']
+  labels:
+    role: ingest
+- targets: ['api:8080']
+  labels:
+    role: api

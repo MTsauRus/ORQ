@@ -1,0 +1,13 @@
+[package]
+name = "oht-metrics"
+version = "0.1.0"
+edition = "2021"
+description = "SRV-216 Prometheus exposition for the Rust roles: Micrometer-compatible names so the OPS-806 dashboards fill"
+publish = false
+
+[dependencies]
+axum = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+tower = "0.5"

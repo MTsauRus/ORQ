@@ -1,0 +1,19 @@
+[package]
+name = "oht-ingest"
+version = "0.1.0"
+edition = "2021"
+description = "SRV-213 ingest gateway: POST /api/v1/logs -> Kafka oht.logs.v1 (same contract as the Spring ingest role)"
+publish = false
+
+[dependencies]
+oht-core = { path = "../core" }
+oht-metrics = { path = "../metrics" }
+axum = { workspace = true }
+tokio = { workspace = true }
+rdkafka = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+flate2 = "1"
+futures = { workspace = true }
+regex = { workspace = true }
+mimalloc = { version = "0.1", default-features = false }

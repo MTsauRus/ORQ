@@ -1,0 +1,546 @@
+{
+  "SEQ/PHASE_SHIFT": {
+    "object": {
+      "seq": {
+        "rule": {
+          "array": "string"
+        },
+        "optional": true
+      },
+      "from": {
+        "rule": "string",
+        "optional": true
+      },
+      "to": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "SEQ/LOCATE": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      },
+      "node": {
+        "rule": "integer",
+        "optional": true
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "SEQ/MOVE_JOB": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      },
+      "tag_span": {
+        "rule": {
+          "tuple": [
+            "integer",
+            "integer"
+          ]
+        },
+        "optional": true
+      },
+      "seq": {
+        "rule": {
+          "array": "string"
+        },
+        "optional": true
+      }
+    }
+  },
+  "SEQ/PUT_JOB": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      },
+      "spent_ms": {
+        "rule": "integer",
+        "optional": true
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "SEQ/TAKE_JOB": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "TRF/LIFT_ORDER": {
+    "object": {
+      "kind": {
+        "rule": "string",
+        "optional": false
+      },
+      "port_id": {
+        "rule": "string",
+        "optional": true
+      },
+      "node": {
+        "rule": "integer",
+        "optional": true
+      },
+      "lift_goal": {
+        "rule": "number",
+        "optional": true
+      },
+      "shift_goal": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "TRF/LIFT_SAMPLE": {
+    "object": {
+      "tag": {
+        "rule": "string",
+        "optional": true
+      },
+      "lift_pos": {
+        "rule": "number",
+        "optional": false
+      },
+      "shift_pos": {
+        "rule": "number",
+        "optional": false
+      }
+    }
+  },
+  "TRF/CLAW": {
+    "object": {
+      "item": {
+        "rule": "string",
+        "optional": false
+      },
+      "from": {
+        "rule": {
+          "union": [
+            "string",
+            "boolean"
+          ]
+        },
+        "optional": false
+      },
+      "to": {
+        "rule": {
+          "union": [
+            "string",
+            "boolean"
+          ]
+        },
+        "optional": false
+      }
+    }
+  },
+  "TRF/TAG_SCAN": {
+    "object": {
+      "result": {
+        "rule": "string",
+        "optional": false
+      },
+      "carrier_id": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "MOT/MOVE_ORDER": {
+    "object": {
+      "src_point": {
+        "rule": "integer",
+        "optional": false
+      },
+      "dst_point": {
+        "rule": "integer",
+        "optional": false
+      },
+      "halt_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "MOT/ROUTE_PLAN": {
+    "object": {
+      "src_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "dst_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "path": {
+        "rule": {
+          "array": "integer"
+        },
+        "optional": false
+      }
+    }
+  },
+  "MOT/GATE_CHECK": {
+    "object": {
+      "gate": {
+        "rule": "string",
+        "optional": false
+      },
+      "edge_id": {
+        "rule": "integer",
+        "optional": false
+      },
+      "src_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "dst_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "node": {
+        "rule": "integer",
+        "optional": true
+      },
+      "by": {
+        "rule": "string",
+        "optional": true
+      },
+      "holder": {
+        "rule": "string",
+        "optional": true
+      },
+      "zcu": {
+        "rule": "string",
+        "optional": true
+      },
+      "held_ms": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "MOT/REACHED": {
+    "object": {
+      "node": {
+        "rule": "integer",
+        "optional": false
+      }
+    }
+  },
+  "MOT/HALT": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      },
+      "node": {
+        "rule": "integer",
+        "optional": true
+      }
+    }
+  },
+  "MOT/RUN_SAMPLE": {
+    "object": {
+      "seq": {
+        "rule": {
+          "array": "string"
+        },
+        "optional": true
+      },
+      "latch": {
+        "rule": "boolean",
+        "optional": true
+      }
+    }
+  },
+  "MOT/NUDGE": {
+    "object": {
+      "axis": {
+        "rule": "string",
+        "optional": false
+      },
+      "kind": {
+        "rule": "string",
+        "optional": false
+      },
+      "target": {
+        "rule": {
+          "union": [
+            "number",
+            "null"
+          ]
+        },
+        "optional": false
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "MOT/MOTOR_POWER": {
+    "object": {
+      "axis": {
+        "rule": "string",
+        "optional": false
+      },
+      "state": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "MOT/CLAMP": {
+    "object": {
+      "axis": {
+        "rule": "string",
+        "optional": false
+      },
+      "state": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "MOT/AXIS_HALT": {
+    "object": {
+      "axis": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "MOT/TUNE": {
+    "object": {
+      "axis": {
+        "rule": "string",
+        "optional": false
+      },
+      "target": {
+        "rule": "string",
+        "optional": true
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "POS/TAG_READ": {
+    "object": {
+      "target": {
+        "rule": "string",
+        "optional": true
+      },
+      "action": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "POS/TAG_ADJUST": {
+    "object": {
+      "result": {
+        "rule": "string",
+        "optional": false
+      },
+      "leftover": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "POS/OFFSET_CALC": {
+    "object": {
+      "aim_shift": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "POS/COORD": {
+    "object": {
+      "now_pos": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "SAF/PROXIMITY": {
+    "object": {
+      "from": {
+        "rule": "string",
+        "optional": true
+      },
+      "to": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "SAF/BUMP": {
+    "object": {
+      "state": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "ALM/ALARM": {
+    "object": {
+      "state": {
+        "rule": "string",
+        "optional": false
+      },
+      "code": {
+        "rule": "integer",
+        "optional": false
+      },
+      "name": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  },
+  "ALM/DRIVER_FAULT": {
+    "object": {
+      "state": {
+        "rule": "string",
+        "optional": false
+      },
+      "axis": {
+        "rule": "string",
+        "optional": true
+      },
+      "code": {
+        "rule": "integer",
+        "optional": true
+      }
+    }
+  },
+  "HTH/VITALS": {
+    "object": {
+      "core_heat": {
+        "rule": "number",
+        "optional": true
+      },
+      "radio_db": {
+        "rule": "integer",
+        "optional": true
+      }
+    }
+  },
+  "COM/UNIT_REPORT": {
+    "object": {
+      "state": {
+        "rule": "string",
+        "optional": true
+      },
+      "at_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "ahead_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "goal_point": {
+        "rule": "integer",
+        "optional": true
+      },
+      "gap_mm": {
+        "rule": "number",
+        "optional": true
+      },
+      "vel": {
+        "rule": "number",
+        "optional": true
+      }
+    }
+  },
+  "COM/HOST_ORDER": {
+    "object": {
+      "cmd": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "COM/LINK_STATE": {
+    "object": {
+      "state": {
+        "rule": "integer",
+        "optional": false
+      },
+      "signal_db": {
+        "rule": "integer",
+        "optional": true
+      }
+    }
+  },
+  "COM/LINK_METRIC": {
+    "object": {
+      "impaired": {
+        "rule": "boolean",
+        "optional": false
+      }
+    }
+  },
+  "MGT/APP_LIFE": {
+    "object": {
+      "phase": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "MGT/BUILD_INFO": {
+    "object": {
+      "build_tag": {
+        "rule": "string",
+        "optional": false
+      }
+    }
+  },
+  "DEV/LOOP_STATS": {
+    "object": {
+      "spent_ms": {
+        "rule": "integer",
+        "optional": false
+      }
+    }
+  },
+  "DEV/CALL": {
+    "object": {
+      "api": {
+        "rule": "string",
+        "optional": false
+      },
+      "result": {
+        "rule": "string",
+        "optional": true
+      }
+    }
+  }
+}

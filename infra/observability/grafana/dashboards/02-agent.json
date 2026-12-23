@@ -1,0 +1,1592 @@
+{
+  "uid": "oht-agent",
+  "title": "02 수집 · 발생기 · Fluent Bit",
+  "description": "장비별 Fluent Bit 가 발생량을 따라 읽고 보내는지, 어느 장비가 재시도 · 버퍼 쌓임 · 폐기 중인지.",
+  "tags": [
+    "ops-806",
+    "agent"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "노트북(host)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "query": {
+          "query": "label_values(up, host)",
+          "refId": "host"
+        },
+        "definition": "label_values(up, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "device",
+        "label": "장비(묶음)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "query": {
+          "query": "label_values(fluentbit_input_records_total{host=~\"$host\"}, device)",
+          "refId": "device"
+        },
+        "definition": "label_values(fluentbit_input_records_total{host=~\"$host\"}, device)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "시험 실행 시작·종료",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "enable": true,
+        "iconColor": "blue",
+        "hide": false,
+        "expr": "changes(max(oht_sim_running{host=~\"$host\"})[1m:15s]) > 0",
+        "step": "30s",
+        "titleFormat": "시험 실행 상태 변화",
+        "textFormat": "발생기 실행 상태가 바뀌었다(oht_sim_running)."
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "01 한눈에 보기",
+      "url": "/d/oht-overview?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "02 수집 · 발생기 · Fluent Bit",
+      "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "03 입구 · 수신 · 조회 (LB · ingest · API)",
+      "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "04 큐 · 저장 (Kafka · store)",
+      "url": "/d/oht-queue-store?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "05 DB (ClickHouse)",
+      "url": "/d/oht-clickhouse?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "06 자원 (노트북 · 컨테이너 · JVM)",
+      "url": "/d/oht-resources?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "07 관측 경로",
+      "url": "/d/oht-obs-path?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "08 핵심 지표 10 (실험 비교)",
+      "url": "/d/oht-key?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "실시간 파이프라인",
+      "url": "/public/oht-pipeline/index.html",
+      "targetBlank": true,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **발생기** — 발생기 구간의 최악 상태. 신호(실행 중 응답 끊김(대수))와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(((((count((max by (host) (oht_sim_up{host=~\"$host\"}) == 0) and on(host) (max by (host) (last_over_time(oht_sim_running{host=~\"$host\"}[10m])) == 1))) or vector(0)) >= bool 1) * 2), \"sig\", \"gen.down\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"runner\"}) - sum(up{host=~\"$host\",job=\"runner\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"runner\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"runner\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "발생기",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "발생기 상세",
+          "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **Fluent Bit** — Fluent Bit 구간의 최악 상태. 신호(Fluent Bit 재시도 포기(대수), Fluent Bit 폐기(대수), Fluent Bit 입력 정지 지속(2분) 비율, Fluent Bit 재시도 중 비율, Fluent Bit 재시도 지속(3분), Fluent Bit 디스크 버퍼 사용(최대), 발생 대비 읽기 비율(최저 노트북))와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(((((count(increase(fluentbit_output_retries_failed_total{host=~\"$host\"}[10m]) > 0)) or vector(0)) >= bool 1) * 2), \"sig\", \"agent.lost\", \"\", \"\") or label_replace(((((count(increase(fluentbit_output_dropped_records_total{host=~\"$host\"}[10m]) > 0)) or vector(0)) >= bool 1) * 2), \"sig\", \"agent.dropped\", \"\", \"\") or label_replace(clamp_max(((((count(max by (host, device) (min_over_time(fluentbit_input_ingestion_paused{host=~\"$host\"}[2m])) == 1)) or vector(0)) / clamp_min(count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\"})), 1) * 100) > bool 0) + ((((count(max by (host, device) (min_over_time(fluentbit_input_ingestion_paused{host=~\"$host\"}[2m])) == 1)) or vector(0)) / clamp_min(count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\"})), 1) * 100) > bool 5), 2), \"sig\", \"agent.paused\", \"\", \"\") or label_replace(((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[5m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100) >= bool 20), \"sig\", \"agent.retrying\", \"\", \"\") or label_replace((((min_over_time((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[1m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100)[3m:30s])) > bool 10) * 2), \"sig\", \"agent.retrysustained\", \"\", \"\") or label_replace(clamp_max(((max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\"})) >= bool 50) + ((max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\"})) >= bool 80), 2), \"sig\", \"agent.buffer\", \"\", \"\") or label_replace(clamp_max(((min((sum by (host) (rate(fluentbit_input_records_total{host=~\"$host\",name=~\"tail.*\"}[5m])) / sum by (host) (rate(oht_sim_lines_total{host=~\"$host\"}[5m])) * 100) and on(host) (max by (host) (min_over_time(oht_sim_running{host=~\"$host\"}[5m])) == 1))) <= bool 95) + ((min((sum by (host) (rate(fluentbit_input_records_total{host=~\"$host\",name=~\"tail.*\"}[5m])) / sum by (host) (rate(oht_sim_lines_total{host=~\"$host\"}[5m])) * 100) and on(host) (max by (host) (min_over_time(oht_sim_running{host=~\"$host\"}[5m])) == 1))) <= bool 80), 2), \"sig\", \"agent.readratio\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"fluentbit\"}) - sum(up{host=~\"$host\",job=\"fluentbit\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"fluentbit\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"fluentbit\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "Fluent Bit",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "Fluent Bit 상세",
+          "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 2,
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Fluent Bit 수집 중 / 기대",
+      "description": "**무엇**: Fluent Bit 컨테이너 중 긁히는 수 / 설정된 수.\n\n**읽는 법**: 두 값이 같으면 정상. 수집 중이 작으면 해당 컨테이너 그래프가 비어 있다. 장비 수가 아니라 컨테이너 수다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(up{host=~\"$host\",device=~\"$device\",job=\"fluentbit\"})",
+          "legendFormat": "수집 중",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(up{host=~\"$host\",device=~\"$device\",job=\"fluentbit\"})",
+          "legendFormat": "기대",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "-",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "발생 → 읽음 → 전송 성공이 같은 속도면 정상. 읽음이 처지면 **파일 감시**(stat 폴링 CPU), 전송 성공이 처지면서 재시도·버퍼가 오르면 **서버 쪽**(03). 장비가 많아 선 대신 합계·분포·문제 장비 수·상위 10대 표로 본다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "지금 문제",
+      "description": "**무엇**: 지금(고정 창 기준) 주의·위험인 신호만 보인다. 위험이 위로 온다. \"현재 값\"은 신호의 값(장비 신호는 문제 대상 수). 복구되면 판정 창(2~10분)이 지난 뒤 사라진다. 지난 사고는 \"시험 구간 누적\" 표에서 본다. 비어 있으면 문제 없음.\n\n**읽는 법**: 비어 있으면 문제 없음. 위험이 위로 온다. 기준 칸이 판정 조건이고, 복구되면 판정 창이 지난 뒤 사라진다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace((((((count((max by (host) (oht_sim_up{host=~\"$host\"}) == 0) and on(host) (max by (host) (last_over_time(oht_sim_running{host=~\"$host\"}[10m])) == 1))) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"발생기\", \"\", \"\"), \"signal\", \"실행 중 응답 끊김(대수)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((count(increase(fluentbit_output_retries_failed_total{host=~\"$host\"}[10m]) > 0)) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 포기(대수)\", \"\", \"\"), \"kind\", \"유실 확정\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((count(increase(fluentbit_output_dropped_records_total{host=~\"$host\"}[10m]) > 0)) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 폐기(대수)\", \"\", \"\"), \"kind\", \"유실 확정\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((((count(max by (host, device) (min_over_time(fluentbit_input_ingestion_paused{host=~\"$host\"}[2m])) == 1)) or vector(0)) / clamp_min(count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\"})), 1) * 100) > bool 0) + ((((count(max by (host, device) (min_over_time(fluentbit_input_ingestion_paused{host=~\"$host\"}[2m])) == 1)) or vector(0)) / clamp_min(count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\"})), 1) * 100) > bool 5), 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 입력 정지 지속(2분) 비율\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 / 위험 >5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[5m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100) >= bool 20)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 중 비율\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥20 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((min_over_time((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[1m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100)[3m:30s])) > bool 10) * 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 지속(3분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"위험 >10 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\"})) >= bool 50) + ((max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\"})) >= bool 80), 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 디스크 버퍼 사용(최대)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥50 / 위험 ≥80\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((min((sum by (host) (rate(fluentbit_input_records_total{host=~\"$host\",name=~\"tail.*\"}[5m])) / sum by (host) (rate(oht_sim_lines_total{host=~\"$host\"}[5m])) * 100) and on(host) (max by (host) (min_over_time(oht_sim_running{host=~\"$host\"}[5m])) == 1))) <= bool 95) + ((min((sum by (host) (rate(fluentbit_input_records_total{host=~\"$host\",name=~\"tail.*\"}[5m])) / sum by (host) (rate(oht_sim_lines_total{host=~\"$host\"}[5m])) * 100) and on(host) (max by (host) (min_over_time(oht_sim_running{host=~\"$host\"}[5m])) == 1))) <= bool 80), 2)) > 0, \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"발생 대비 읽기 비율(최저 노트북)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≤95 / 위험 ≤80 (초기값)\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(((count((max by (host) (oht_sim_up{host=~\"$host\"}) == 0) and on(host) (max by (host) (last_over_time(oht_sim_running{host=~\"$host\"}[10m])) == 1))) or vector(0)), \"stage\", \"발생기\", \"\", \"\"), \"signal\", \"실행 중 응답 끊김(대수)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((count(increase(fluentbit_output_retries_failed_total{host=~\"$host\"}[10m]) > 0)) or vector(0)), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 포기(대수)\", \"\", \"\"), \"kind\", \"유실 확정\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((count(increase(fluentbit_output_dropped_records_total{host=~\"$host\"}[10m]) > 0)) or vector(0)), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 폐기(대수)\", \"\", \"\"), \"kind\", \"유실 확정\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((count(max by (host, device) (min_over_time(fluentbit_input_ingestion_paused{host=~\"$host\"}[2m])) == 1)) or vector(0)) / clamp_min(count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\"})), 1) * 100), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 입력 정지 지속(2분) 비율\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 / 위험 >5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[5m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 중 비율\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥20 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((min_over_time((((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[1m]) > 0)) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100)[3m:30s])), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 재시도 지속(3분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"위험 >10 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\"})), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"Fluent Bit 디스크 버퍼 사용(최대)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥50 / 위험 ≥80\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((min((sum by (host) (rate(fluentbit_input_records_total{host=~\"$host\",name=~\"tail.*\"}[5m])) / sum by (host) (rate(oht_sim_lines_total{host=~\"$host\"}[5m])) * 100) and on(host) (max by (host) (min_over_time(oht_sim_running{host=~\"$host\"}[5m])) == 1))), \"stage\", \"Fluent Bit\", \"\", \"\"), \"signal\", \"발생 대비 읽기 비율(최저 노트북)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≤95 / 위험 ≤80 (초기값)\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "stage": "구간",
+              "signal": "신호",
+              "kind": "종류",
+              "unit": "단위",
+              "rule": "기준",
+              "Value #A": "상태",
+              "Value #B": "현재 값"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "상태",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "상태",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "정상",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "주의",
+                        "color": "yellow",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "위험",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "미배치",
+                        "color": "#6e7079",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "계수 — 발생 · 읽음 · 전송",
+      "collapsed": false,
+      "panels": [],
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "발생 · 읽음 · 전송 (줄/초)",
+      "description": "**무엇**: 발생기 생성 줄(유일), Fluent Bit 이 파일에서 읽은 줄, 서버가 2xx 로 받아 준 줄(재전송 포함).\n\n**읽는 법**: 세 선이 겹치면 정상. 읽음이 발생보다 낮으면 파일 읽기가 밀리고, 전송이 읽음보다 낮으면 보내는 쪽에 쌓인다. 생성이 끝난 뒤 전송이 이어지면 밀린 양을 따라잡는 중이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_sim_lines_total{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "발생",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_input_records_total{host=~\"$host\",device=~\"$device\",name=~\"tail.*\"}[$__rate_interval]))",
+          "legendFormat": "읽음",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_input_records_total{host=~\"$host\",device=~\"$device\",name=~\"storage_backlog.*\"}[$__rate_interval]))",
+          "legendFormat": "재시작 뒤 디스크 버퍼에서 다시 읽음",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_output_proc_records_total{host=~\"$host\",device=~\"$device\"}[$__rate_interval]))",
+          "legendFormat": "전송 성공",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "재시도 · 포기 · 폐기 (회/초)",
+      "description": "**무엇**: 재시도는 서버가 못 받을 때 정상 동작. 포기·폐기는 유실.\n\n**읽는 법**: 재시도는 서버가 못 받을 때의 정상 동작이라 유실이 아니다. 포기 · 폐기 · 출력 오류가 0보다 크면 유실을 의심한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_output_retries_total{host=~\"$host\",device=~\"$device\"}[$__rate_interval]))",
+          "legendFormat": "재시도",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_output_retries_failed_total{host=~\"$host\",device=~\"$device\"}[$__rate_interval]))",
+          "legendFormat": "재시도 포기",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_output_dropped_records_total{host=~\"$host\",device=~\"$device\"}[$__rate_interval]))",
+          "legendFormat": "폐기 레코드",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(fluentbit_output_errors_total{host=~\"$host\",device=~\"$device\"}[$__rate_interval]))",
+          "legendFormat": "출력 오류",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "대기열 — 버퍼 · 지연",
+      "collapsed": false,
+      "panels": [],
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "디스크 버퍼 사용률 (%)",
+      "description": "**무엇**: 장비별 디스크 버퍼(최대 1G) 사용률 중 최대값. 전송이 한 번도 없으면 값이 없다.\n\n**정상**: 0~수%\n\n**주의·위험**: 주의 ≥50 / 위험 ≥80 — 80% 넘으면 곧 폐기가 시작된다.\n\n**먼저 볼 곳**: 02의 장비별 표 → 그 장비가 보내는 서버 경로.\n\n**근거**: storage.total_limit_size 1G 를 넘으면 오래된 묶음부터 폐기한다(agent/README.md).\n\n**읽는 법**: 장비별 상한 1G 기준이라 묶음 모드에서는 장비 수만큼 나뉘어 낮게 나온다. 80%에 닿으면 폐기가 시작되지만, 낮다고 밀림이 없는 건 아니다. 밀림은 위 발생 · 읽음 · 전송 차이로 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\",device=~\"$device\"})",
+          "legendFormat": "최대",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "quantile(0.95, 100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\",device=~\"$device\"})",
+          "legendFormat": "p95",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg(100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\",device=~\"$device\"})",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "문제 장비 수",
+      "description": "**무엇**: 상태별 장비 수(순간값). 폐기 · 재시도 포기는 1대라도 위험, 입력 정지는 2분 넘게 이어질 때 신호가 된다. \"메모리 넘침 → 디스크\"는 입력 메모리 한도(32M)를 넘어 디스크 버퍼로 넘기는 중인 수로, 유실이 아니라 참고용이다.\n\n**읽는 법**: 입력 정지 · 폐기는 1대라도 문제다. 재시도 중은 최근 5분에 한 번이라도 재시도한 수라 몰림이 끝나도 5분간 남는다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(max by (host, device) (fluentbit_input_ingestion_paused{host=~\"$host\",device=~\"$device\"}) == 1) or vector(0)",
+          "legendFormat": "입력 정지",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(max by (host, device) (fluentbit_input_storage_overlimit{host=~\"$host\",device=~\"$device\"}) == 1) or vector(0)",
+          "legendFormat": "메모리 넘침 → 디스크(참고)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(increase(fluentbit_output_retries_total{host=~\"$host\",device=~\"$device\"}[5m]) > 0) or vector(0)",
+          "legendFormat": "재시도 중(5분)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(increase(fluentbit_output_dropped_records_total{host=~\"$host\",device=~\"$device\"}[10m]) > 0) or vector(0)",
+          "legendFormat": "폐기(10분)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 8,
+        "y": 18,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "전송 지연 p50 · p95 (초)",
+      "description": "**무엇**: Fluent Bit 이 묶음을 보내고 응답을 받기까지(출력 지연 히스토그램). 전송이 있어야 값이 생긴다.\n\n**읽는 법**: 작을수록 좋다. 측정 상한이 30초라 30에 붙어 있으면 \"30초 이상\"이라는 뜻이고, 실제 값은 더 클 수 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(fluentbit_output_latency_seconds_bucket{host=~\"$host\",device=~\"$device\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(fluentbit_output_latency_seconds_bucket{host=~\"$host\",device=~\"$device\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 16,
+        "y": 18,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "장비별 — 상위 10대",
+      "collapsed": false,
+      "panels": [],
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "table",
+      "title": "재시도 많은 장비 (10분)",
+      "description": "**무엇**: 최근 10분 재시도 횟수 상위 10대.\n\n**읽는 법**: 같은 장비가 계속 위에 있으면 그 장비 경로나 버퍼를 본다. 전체가 비슷하면 서버나 회선 문제다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "topk(10, sum by (dev) (label_replace(label_replace(increase(fluentbit_output_retries_total{host=~\"$host\",device=~\"$device\"}[10m]), \"dev\", \"$1\", \"device\", \"(.*)\"), \"dev\", \"$1\", \"name\", \"(?:http|tail)\\\\.(.+-[0-9]+)\")) > 0)",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "dev": "장비",
+              "Value": "재시도(10분)"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "재시도(10분)",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "버퍼 사용 높은 장비",
+      "description": "**무엇**: 디스크 버퍼 사용률 상위 10대.\n\n**읽는 법**: 한두 대만 높으면 그 장비 문제, 전체가 높으면 서버나 회선 문제다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "topk(10, max by (dev) (label_replace(label_replace((100 - fluentbit_output_chunk_available_capacity_percent{host=~\"$host\",device=~\"$device\"}), \"dev\", \"$1\", \"device\", \"(.*)\"), \"dev\", \"$1\", \"name\", \"(?:http|tail)\\\\.(.+-[0-9]+)\")) > 0)",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "dev": "장비",
+              "Value": "버퍼 사용(%)"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "버퍼 사용(%)",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "버퍼 사용(%)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "파일 열기 · 회전 (10분)",
+      "description": "**무엇**: 장비별 새로 연 파일·회전 수.\n\n**읽는 법**: 시간 단위 파일이 바뀌는 정시 근처에 오른다. 발생 중인데 오래 0이면 그 장비의 새 파일을 못 찾는 중이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "topk(10, sum by (dev) (label_replace(label_replace(increase(fluentbit_input_files_opened_total{host=~\"$host\",device=~\"$device\"}[10m]), \"dev\", \"$1\", \"device\", \"(.*)\"), \"dev\", \"$1\", \"name\", \"(?:http|tail)\\\\.(.+-[0-9]+)\")))",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "topk(10, sum by (dev) (label_replace(label_replace(increase(fluentbit_input_files_rotated_total{host=~\"$host\",device=~\"$device\"}[10m]), \"dev\", \"$1\", \"device\", \"(.*)\"), \"dev\", \"$1\", \"name\", \"(?:http|tail)\\\\.(.+-[0-9]+)\")))",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "dev": "장비",
+              "Value #A": "열기",
+              "Value #B": "회전"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "열기",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 8
+      }
+    }
+  ]
+}

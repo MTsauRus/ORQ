@@ -1,0 +1,17 @@
+# 실제 로그 스키마(저장소 밖, 기본 data/schema)로 띄울 때 덧붙이는 파일.
+#   docker compose -p oht-prototype -f infra/compose.prototype.yml -f infra/compose.schema.yml up -d --build
+# 다른 compose 도 같은 방식이다: Java · Rust 컨테이너는 폴더를 mount 하고 OHT_SCHEMA_DIR 를 주며, 프론트 이미지는 schema 빌드 컨텍스트를 넘긴다.
+services:
+  backend:
+    environment:
+      OHT_SCHEMA_DIR: /schema
+    volumes:
+      - ${OHT_SCHEMA_DIR:-../data/schema}:/schema:ro
+  frontend:
+    build:
+      additional_contexts:
+        schema: ${OHT_SCHEMA_DIR:-../data/schema}
+      # 화면 이미지 캐시를 샘플과 나누고(infra/frontend/Dockerfile), 스키마 파일이 바뀌어도 옛 화면이 남지 않게 매번 새로 빌드한다.
+      args:
+        OHT_SCHEMA: real
+      no_cache: true

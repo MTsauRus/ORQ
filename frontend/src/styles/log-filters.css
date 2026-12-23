@@ -1,0 +1,223 @@
+/* DSH-503 로그 조회 분류 조건 · 같은 장비 앞뒤 로그. 색 · 글자 크기는 기존 토큰(index.css)을 쓴다. 고른 상태는 색과 aria-pressed로 같이 표시한다. */
+
+/* 조회 조건 폼 안의 분류 칸: 한 줄을 다 쓴다 */
+.query-form .lf-fields {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+}
+
+.lf-fields legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.lf-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.lf-label {
+  width: 64px;
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lf-label em {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.lf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lf-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.lf-chip:hover {
+  border-color: var(--accent);
+}
+
+/* 고른 칩: 채움으로만 알린다 — 굵기 · 테두리 두께 · 여백은 그대로라 눌러도 크기가 같다 */
+.lf-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.query-form label.lf-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* 같은 장비 앞뒤 로그(상세 창) */
+.ctx-edge,
+.ctx-count {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ctx-list {
+  position: relative;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-2);
+  border-radius: 5px;
+  max-height: 360px;
+  overflow-y: auto;
+  will-change: scroll-position;
+}
+
+.ctx-list li {
+  border-bottom: 1px solid var(--border-2);
+}
+
+.ctx-row {
+  display: grid;
+  grid-template-columns: 10px 86px 92px 44px minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* 기준 옮기기: 줄 전체가 버튼(글자 · 칸 배치는 그대로) */
+button.ctx-pick {
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.ctx-pick:hover {
+  background: var(--accent-soft);
+}
+
+.ctx-row:focus-visible,
+button.ctx-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ctx-list li.ctx-origin {
+  box-shadow: inset 3px 0 0 var(--text-2);
+}
+
+.ctx-origin-tag {
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--border-2);
+  border-radius: 3px;
+  font-style: normal;
+  color: var(--text-2);
+}
+
+.ctx-moved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ctx-list li:last-child {
+  border-bottom: 0;
+}
+
+.ctx-list li.ctx-anchor {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 600;
+}
+
+.ctx-time {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.ctx-type,
+.ctx-event .mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ctx-event {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-list em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.ctx-level {
+  font-size: 12px;
+}
+
+.ctx-more {
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .ctx-row {
+    grid-template-columns: 10px 80px minmax(0, 1fr);
+  }
+
+  .ctx-type,
+  .ctx-level,
+  .ctx-list em {
+    display: none;
+  }
+
+  .lf-label {
+    width: 100%;
+  }
+}

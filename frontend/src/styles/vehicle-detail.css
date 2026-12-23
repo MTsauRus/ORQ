@@ -1,0 +1,153 @@
+/* DSH-518: 회색 바탕과 독립 상태·부품 카드. 열 수는 overview 컨테이너 폭 기준. */
+.vehicle-detail { position: absolute; inset: 0; z-index: 3; display: none; background: var(--bg); }
+.vehicle-detail.open { position: relative; display: block; }
+.vd-map-cover { position: absolute; inset: 0; z-index: 1; background: var(--bg); }
+.vd-map-cover[hidden] { display: none; }
+.vd-map-notice { position: absolute; bottom: 16px; left: 16px; z-index: 3; max-width: calc(100% - 32px); padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 14px; }
+
+.vd-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 12px; }
+.vd-header h1 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 24px; font-weight: 700; }
+.vd-header .vd-crumb { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+.vd-header .vd-crumb:focus:not(:focus-visible) { outline: none; }
+.vd-header h1 > svg { color: var(--muted); }
+.vd-header .vd-back { min-height: 36px; padding: 0 16px; background: var(--surface); color: var(--accent-text); font-size: 14px; }
+.vd-body { display: flex; flex-direction: column; gap: 16px; padding: 0 24px 24px; }
+.vd-col { min-width: 0; }
+.vd-col-model, .vd-col-main { display: contents; }
+.vd-title { order: 0; min-width: 0; }
+.vd-title h2 { margin-bottom: 6px; overflow-wrap: anywhere; font-size: 20px; font-weight: 700; }
+.vd-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.vd-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); font-size: 13px; }
+.vd-badge i { width: 6px; height: 6px; border-radius: 50%; }
+.vd-badge.ok { color: var(--ok); background: var(--ok-soft); }
+.vd-badge.warn { color: var(--warn); background: var(--warn-soft); }
+.vd-badge.dev { color: var(--noise); background: var(--noise-soft); }
+.vd-badge.muted { color: var(--text-2); }
+.vd-section h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+
+/* 모형은 외곽 상자 없이 바탕에 놓고 기존 엔진의 회전·선택을 사용한다. */
+.vd-sec-model { order: 2; }
+.vd-model, .vd-model > .oht-viewer { display: flex; flex-direction: column; }
+.vd-model { min-height: 0; }
+.vd-model > .oht-viewer { flex: 1; }
+.vd-model .oht-viewer-canvas, .vd-model .oht-viewer-fallback, .vd-model-loading { flex: none; height: 270px; min-height: 0; }
+.oht-viewer-detail .oht-viewer-canvas { contain: size; border: 0; background: transparent; }
+.oht-viewer-detail .oht-viewer-note { font-size: 13px; color: var(--text-2); }
+.oht-viewer-detail .oht-viewer-reset { top: auto; bottom: 28px; }
+.vd-model-loading { display: grid; place-items: center; color: var(--text-2); font-size: 14px; }
+/* DSH-524 지도 확대 보기: 모델 자리를 채운다(높이는 모식도와 같은 규칙) */
+.vd-model > .vd-map { position: relative; flex: none; height: 270px; min-height: 0; overflow: hidden; border-radius: 8px; --map-inset-top: 0px; --map-inset-right: 0px; }
+.vd-map .rail-canvas { position: relative; height: 100%; }
+.vd-map-home { position: absolute; right: 8px; bottom: 8px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: #ffffffe6; color: var(--text); box-shadow: 0 2px 10px #1f2a3d14; }
+.vd-map-home:hover { color: var(--accent-text); background: #fff; }
+/* 기기 번호 · 운행 상태 · 실시간 · 표시 지연: 3D 모델 칸 안쪽 위(지도 위에 띄움) */
+.vd-sec-model { position: relative; }
+.vd-sec-model > .vd-title { position: absolute; top: 10px; left: 12px; z-index: 2; max-width: calc(100% - 24px); pointer-events: none; }
+.vd-sec-model > .vd-title h2 { margin-bottom: 4px; font-size: 20px; }
+.vd-sec-model > .vd-title .vd-badge { font-size: 14px; }
+.vd-map-note { position: absolute; left: 8px; bottom: 8px; z-index: 1; margin: 0; padding: 4px 8px; border-radius: 6px; background: #ffffffe6; font-size: 14px; color: var(--text-2); }
+
+.vd-chips, .vd-chips-empty { order: 1; margin: 0; padding: 8px 4px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.vd-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 0; }
+.vd-chips > div { min-width: 0; padding: 0 4px; border-left: 1px solid var(--border); }
+.vd-chips > div:first-child { border-left: 0; }
+.vd-chips dt { color: var(--text-2); font-size: 12px; letter-spacing: -0.2px; white-space: nowrap; }
+.vd-chips dd { margin: 3px 0 0; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.vd-chips .unknown dd { color: var(--text-2); font-weight: 400; }
+.vd-sec-parts, .vd-summary-disclosure, .vd-col-side { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.vd-sec-parts { order: 3; padding: 14px; }
+.vd-parts-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.vd-parts-note { margin: 8px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.vd-part { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); text-align: left; }
+button.vd-part:hover { background: var(--surface-2); }
+.vd-part.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.vd-part-mark { display: inline-flex; flex: none; color: var(--text-2); }
+.vd-part-name { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.vd-part-name strong { flex: none; font-size: 14px; font-weight: 600; }
+.vd-part-name small { overflow: hidden; color: var(--text-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.vd-part-state { flex: none; padding: 2px 5px; border-radius: 4px; background: var(--surface-2); color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.vd-part-state.ok { color: var(--ok); background: var(--ok-soft); }
+.vd-part-state.warn { color: var(--warn); background: var(--warn-soft); }
+.vd-part-state.error { color: var(--danger); background: var(--danger-soft); }
+.vd-summary-disclosure { order: 4; padding: 10px 14px; }
+.vd-summary-disclosure > summary { color: var(--text-2); font-size: 13px; cursor: pointer; }
+.vd-summary-extra { max-height: 260px; margin-top: 12px; overflow: auto; will-change: scroll-position; }
+.vd-summary { display: grid; gap: 8px; margin: 0; }
+.vd-summary > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.vd-summary dt { color: var(--text-2); }
+.vd-summary dd { margin: 0; overflow-wrap: anywhere; }
+.vd-summary small { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.vd-summary .unknown dd { color: var(--text-2); }
+
+/* 로그만 내부 스크롤하고 부품 헤더·조회 링크는 카드 안에 남긴다. */
+.vd-col-side { display: flex; order: 5; flex-direction: column; min-height: 390px; padding: 16px; }
+.vd-sec-partdetail { flex: none; margin-bottom: 14px; }
+.vd-part-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.vd-part-detail-head h3 { display: flex; flex: 1; align-items: center; gap: 9px; margin: 0; font-size: 18px; }
+.vd-part-detail-head .text-button { min-height: 28px; font-size: 13px; }
+.vd-part-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin: 0; }
+.vd-part-metrics > div { min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.vd-part-metrics dt { color: var(--text-2); font-size: 13px; }
+.vd-part-metrics dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; }
+.vd-part-placeholder { display: grid; min-height: 108px; align-items: center; padding: 16px; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.vd-sec-logs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.vd-sec-logs > h3 { display: flex; flex: none; align-items: baseline; gap: 6px; color: var(--text-2); }
+.vd-h3-note { font-size: 13px; font-weight: 400; }
+.vd-logs { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.vd-log-filters { display: flex; flex: none; gap: 6px; margin-bottom: 8px; }
+.vd-log-filters select { flex: 1; min-width: 0; height: 28px; padding: 0 6px; font-size: 13px; }
+.vd-log-list { flex: 1; min-height: 0; max-height: 180px; margin: 0; padding: 0 2px; overflow: auto; will-change: scroll-position; list-style: none; }
+.vd-log { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 6px 2px; border-bottom: 1px solid var(--border-2); font-size: 13px; text-align: left; }
+.vd-log:hover { background: var(--surface-2); }
+.vd-log-time { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.vd-log-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-note, .vd-dev-note, .vd-link-note { flex: none; margin: 8px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.vd-dev-note { margin: 0 0 6px; color: var(--noise); }
+.vd-empty { margin: 6px 0; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.vd-empty.error { color: var(--danger); }
+.vd-log-link { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin: 12px -16px -16px; padding: 10px 16px; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); text-align: left; font-size: 14px; }
+.vd-log-link small { margin-left: 6px; color: var(--text-2); font-size: 13px; }
+.vd-log-link:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-soft); }
+.vd-link-note { margin: 20px 0 0; }
+
+@container overview (min-width: 720px) {
+  .vd-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .vd-col-model { display: flex; flex-direction: column; height: 410px; min-height: 410px; }
+  .vd-sec-model { display: flex; flex: 1; flex-direction: column; }
+  .vd-model { flex: 1; }
+  .vd-model .oht-viewer-canvas, .vd-model .oht-viewer-fallback, .vd-model-loading { flex: 1; height: auto; min-height: 280px; }
+  .vd-model > .vd-map { flex: 1; height: auto; min-height: 280px; }
+  .vd-col-main { display: flex; flex-direction: column; gap: 12px; min-height: 410px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .vd-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+  .vd-sec-parts { padding: 0; border: 0; }
+  .vd-summary-disclosure { margin-top: auto; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border-2); border-radius: 0; }
+  .vd-col-side { grid-column: 1 / -1; }
+}
+
+@container overview (min-width: 1050px) {
+  .vd-body { grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr) minmax(0, 1.83fr); gap: 24px; }
+  .vd-col-side { grid-column: auto; height: 410px; }
+  .vd-log-list { max-height: none; }
+}
+
+@media (max-width: 900px) {
+  .vd-header { padding: 18px 16px 12px; }
+  .vd-body { padding: 0 16px 20px; }
+}
+
+@container overview (max-width: 719px) {
+  .vd-header h1 { gap: 4px; font-size: 20px; }
+  .vd-header .vd-back { margin-left: auto; }
+  .vd-log { grid-template-columns: auto minmax(0, 1fr); }
+  .vd-log-name { grid-column: 1 / -1; }
+}
+
+/* 이상 기기 순환 줄(전체 관제 첫 화면) — 상세 머리 아래, 본문 카드와 같은 좌우 여백 */
+.vd-rotation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 24px 16px; padding: 8px 12px 8px 14px; border: 1px solid color-mix(in srgb, var(--rot-color, #d64545) 30%, var(--border)); border-radius: var(--radius); background: color-mix(in srgb, var(--rot-color, #d64545) 6%, var(--surface)); font-size: 14px; }
+.vd-rotation-label { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.vd-rotation-label i { width: 8px; height: 8px; border-radius: 50%; background: var(--rot-color, #d64545); }
+.vd-rotation-label strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.vd-rotation-label small { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.vd-rotation-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vd-rotation-actions .button { min-height: 30px; padding: 0 12px; font-size: 14px; }
+@media (max-width: 900px) { .vd-rotation { margin: 0 16px 12px; } }

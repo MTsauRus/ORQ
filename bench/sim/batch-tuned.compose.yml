@@ -1,0 +1,8 @@
+# QA-910: 2,000건 배치. 공용 기본값은 500건이다.
+# backend 서비스를 가진 로컬 compose에 두 번째 -f로 함께 지정한다.
+# 원문 크기·장비 수·동시 수신량이 다른 환경의 운영 최적값을 뜻하지 않는다.
+# 근거: docs/impl/QA-910_발생기_IO_진단/result.md
+services:
+  backend:
+    environment:
+      SPRING_KAFKA_CONSUMER_MAX_POLL_RECORDS: "2000"

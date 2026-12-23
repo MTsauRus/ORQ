@@ -1,0 +1,29 @@
+# OPS-817 · 배치 C′(2026-11-08, 결정 0038) — 서버 PC(S1 · S2 공통) overlay. compose.dist.yml + compose.dist.split-s.yml 뒤에 겹친다(단독 실행 불가).
+#   G = 발생기 + LB(compose.lb.gen.yml),  S1 = S2 = ingest · Kafka 샤드(store 는 D, LB 는 G),  D = ClickHouse + store-1 · store-2.
+#   S2:  docker compose --env-file infra/dist/s.env -p oht-dist -f infra/compose.dist.yml -f infra/compose.dist.split-s.yml \
+#          -f infra/compose.dist.split-s2.yml [-f infra/compose.dist.rust.yml] --profile app --profile kafka up -d
+#   S1:  위 명령에 --profile api-on-this-s 를 더한다(샤드 배치는 조회 api 를 S1 한 곳에만 띄운다. Kafka 클러스터 배치는 S2 도 — OPS-821).
+#   원클릭: bench\kit\서버 켜기 (LB 없이 · S1).cmd · 서버 켜기 (LB 없이 · S2).cmd · Rust 변형 (ops814-s-up.ps1 -NoLb [-Api])
+#
+# 바꾸는 것
+# - lb · lb-metrics: 이 PC 에서 뜨지 않는다(LB 는 G). 이름을 남겨 두는 이유는 split-s 와 같다(다른 overlay · 지표가 서비스 이름으로 찾는다).
+# - ingest-1: G 의 LB 가 LAN 으로 붙어야 하므로 호스트 포트를 연다. 바인드는 이 PC 의 LAN IP(0.0.0.0 금지 — 대외비 §0). 방화벽은 G IP 만 허용.
+#     지금까지 ingest 는 호스트 포트가 없었다(진입점은 LB 뿐). 배치 C′ 에서는 Windows 18080 → Docker Desktop 포트 프록시 → ingest-1:8080
+#     — 배치 B 에서 LB 의 18600 이 지나던 것과 같은 홉이다. S1 · S2 가 같은 경로라 대칭이다.
+# - api: 기본은 뜨지 않고 --profile api-on-this-s 를 켠 PC 에서만 뜨며 호스트 18081 로 공개(G 의 LB api_pool · 대시보드 · 브라우저용).
+#     샤드 배치(S 마다 독립 Kafka)는 S1 만 — S2 api 는 자기 샤드의 실시간 위치만 보게 된다. Kafka 클러스터 배치는 S1 · S2 둘 다(OPS-821).
+# - Kafka HOST 리스너는 base 그대로(s.env 의 OHT_DIST_KAFKA_BIND_IP · ADVERTISED_HOST = 이 PC LAN IP, D 의 store 가 19692 로 붙는다).
+# - 기본값 127.0.0.1 은 한 노트북 리허설용이다. 실제 S 에서는 런처가 LAN IP 로 고친다.
+services:
+  lb:
+    profiles: !override [lb-elsewhere]
+  lb-metrics:
+    profiles: !override [lb-elsewhere]
+  ingest-1:
+    ports:
+      - "${OHT_DIST_INGEST_BIND_IP:-127.0.0.1}:${OHT_DIST_INGEST_HOST_PORT:-18080}:8080"
+  api:
+    profiles: !override [api-on-this-s]
+    ports:
+      - "${OHT_DIST_API_BIND_IP:-127.0.0.1}:${OHT_DIST_API_HOST_PORT:-18081}:8080"
+    # LB 가 없으니 lb 에 대한 의존이 없다. kafka · clickhouse 의존은 base 그대로(required: false).

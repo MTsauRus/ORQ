@@ -1,0 +1,9 @@
+# BUF-301 시험용 오버레이 — backend의 Kafka 프로듀서 압축 · 묶음 크기를 호스트 환경변수로 바꿔 띄운다.
+# scenario.sh producer 가 infra/compose.prototype.yml 뒤에 붙여 쓴다. 값이 없으면 넘기지 않는다(application.yaml 기본값).
+#   SPRING_KAFKA_PRODUCER_COMPRESSION_TYPE=zstd SPRING_KAFKA_PRODUCER_BATCH_SIZE=262144 \
+#     docker compose -p oht-buf301 -f infra/compose.prototype.yml -f bench/compress/compose.producer.yml up -d --no-build backend
+services:
+  backend:
+    environment:
+      SPRING_KAFKA_PRODUCER_COMPRESSION_TYPE:
+      SPRING_KAFKA_PRODUCER_BATCH_SIZE:

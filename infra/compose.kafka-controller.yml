@@ -1,0 +1,53 @@
+# BUF-312 · Kafka 컨트롤러 3번(컨트롤러 전용, 데이터 없음) — LB PC 에 띄운다. 브로커 두 대(S1 · S2, compose.dist.kafka-cluster.yml)와
+# 함께 투표자 3개를 이루어, 어느 S 한 대가 죽어도 남은 둘이 과반(2/3)으로 리더 이동 · ISR 축소를 결정한다.
+#
+#   docker compose --env-file infra/lb/kraft.env -p oht-kraft -f infra/compose.kafka-controller.yml up -d
+#   env 예시: infra/lb/examples/kraft.env.example (S1 · S2 · 이 PC 의 LAN IP)
+#   켜는 순서: 이 컨트롤러 → S1 → S2. 끌 때는 반대(브로커 먼저). 이 컨트롤러만 꺼져도 S1 · S2 가 과반이라 수집에는 영향 없다.
+#
+# - 로그 데이터는 저장하지 않는다. 메타데이터 로그(__cluster_metadata, 토픽 · 파티션 · 리더 정보)만 — 수 MB~수백 MB, CPU · 네트워크 거의 0.
+# - LB(nginx, project oht-genlb)와 project 를 나눈다: LB 를 다시 띄워도 컨트롤러가 흔들리지 않는다.
+# - 이름 kafka-3 은 S1 · S2 의 voters 문자열과 같아야 한다. 이 PC 안에서는 네트워크 별칭, S1 · S2 에서는 extra_hosts 로 이 PC IP.
+# - 포트(기본 19693)는 S1 · S2 에서만 닿으면 된다(방화벽 plan §7 A-3).
+
+name: oht-kraft
+
+services:
+  kafka-controller:
+    image: ${OHT_KAFKA_IMAGE:-apache/kafka:4.3.1}
+    pull_policy: ${OHT_KAFKA_PULL_POLICY:-missing}
+    environment:
+      CLUSTER_ID: ${OHT_KAFKA_CLUSTER_ID:-YnVmMzEyLWtyYWZ0LWMwMQ}
+      KAFKA_NODE_ID: 3
+      KAFKA_PROCESS_ROLES: controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: ${OHT_KAFKA_VOTERS:-1@kafka-1:19693,2@kafka-2:19693,3@kafka-3:19693}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: CONTROLLER://:${OHT_KAFKA_CONTROLLER_PORT:-19693}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: ${OHT_KAFKA_CONTROLLER_HEAP:--Xms256m -Xmx512m}
+    volumes:
+      - ${OHT_KAFKA_CONTROLLER_DATA:-kafka-controller-data}:/var/lib/kafka/data
+    ports:
+      - "${OHT_KAFKA_CONTROLLER_BIND_IP:?set OHT_KAFKA_CONTROLLER_BIND_IP (이 PC 의 LAN IP)}:${OHT_KAFKA_CONTROLLER_PORT:-19693}:${OHT_KAFKA_CONTROLLER_PORT:-19693}"
+    networks:
+      default:
+        aliases: [kafka-3]
+    extra_hosts:
+      - "kafka-1:${OHT_KAFKA_S1_IP:?set OHT_KAFKA_S1_IP}"
+      - "kafka-2:${OHT_KAFKA_S2_IP:?set OHT_KAFKA_S2_IP}"
+    healthcheck:
+      # 컨트롤러 쿼럼에 리더가 있는지(과반이 살아 있는지). 이 노드만 살아 있으면 unhealthy 가 정상이다.
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-controller localhost:${OHT_KAFKA_CONTROLLER_PORT:-19693} describe --status >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 8
+      start_period: 30s
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+volumes:
+  kafka-controller-data:

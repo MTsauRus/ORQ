@@ -1,0 +1,89 @@
+/* DSH-520 로그 조회 장비 입력(직접 입력 + 화살표 목록). 색 · 글자 크기는 기존 토큰(index.css)을 쓴다. */
+
+.device-combo {
+  position: relative;
+  display: flex;
+}
+
+.device-combo input {
+  padding-right: 30px;
+}
+
+.device-combo-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 28px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--muted);
+}
+
+.device-combo-toggle:hover {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+/* 오른쪽 화살표(chevron)를 아래로, 열리면 위로 */
+.device-combo-toggle svg {
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.device-combo-toggle[aria-expanded='true'] svg {
+  transform: rotate(-90deg);
+}
+
+.device-combo-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  overflow: hidden;
+  width: max(100%, 240px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 8px 24px #17284124;
+}
+
+.device-combo-pop ul {
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  will-change: scroll-position;
+  list-style: none;
+}
+
+.device-combo-pop li {
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.device-combo-pop li:first-child {
+  color: var(--muted);
+}
+
+.device-combo-pop li:hover,
+.device-combo-pop li.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.device-combo-pop li[aria-selected='true'] {
+  font-weight: 650;
+}
+
+.device-combo-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-2);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}

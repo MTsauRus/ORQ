@@ -1,0 +1,807 @@
+/* DSH-531 실시간 관제 '관제실 화면' 모양(2026-11-17) — 색 토큰은 index.css, 3D 위 판의 배치는 styles/tour.css.
+   이 파일은 판 안에 넣는 예전 화면(로그 검색 · 오류 · 통계)과 기기 패널 · 로그 상세 창을 같은 모양으로 맞춘다:
+   모서리 2~3px, 1px 구분선, 판 안의 판 없음, 그림자 없음. 고름 · 켜짐 · 주 단추는 흑연색, 색은 이상(빨강) · 경고(호박)에만.
+   규칙은 전부 .hmi(index.html 의 <html class="hmi">) 아래에 건다 — 원래 규칙(App.css · log-explorer.css …)보다 늘 앞서게 */
+
+/* ── 단추 ──────────────────────────────────────────── */
+.hmi .button {
+  min-height: 30px;
+  padding: 0 12px;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: background 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+.hmi .button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.hmi .button:active:not(:disabled) {
+  background: var(--border-2);
+}
+
+/* 주 단추(검색)는 판마다 하나 — 흑연색으로 채운다 */
+.hmi .button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.hmi .button.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.hmi .button.primary:active:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.hmi .button.primary:focus-visible {
+  outline-offset: 1px;
+}
+
+/* 글자 단추: 색 대신 밑줄 */
+.hmi .text-button {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.hmi .text-button:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+
+.hmi .icon-button {
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.hmi .icon-button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.hmi .icon-button:active:not(:disabled) {
+  background: var(--border-2);
+}
+
+/* ── 입력 · 조건 ───────────────────────────────────── */
+.hmi .field input,
+.hmi .field select,
+.hmi .lx-field input,
+.hmi .lx-field select,
+.hmi .trend-filters .button {
+  min-height: 30px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.hmi .lx-field input[type='checkbox'] {
+  min-height: 0;
+}
+
+.hmi .lx-field,
+.hmi .lx-field legend,
+.hmi .lx-label {
+  color: var(--text-2);
+}
+
+.hmi .lx-range-custom,
+.hmi .lx-only,
+.hmi .ctx-more {
+  font-size: 12px;
+}
+
+/* 여러 대 고르는 칸 · 표 안 검색 칸은 바깥 상자가 테두리를 가진다 */
+.hmi .lx-devices-box,
+.hmi .inline-search {
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--field);
+}
+
+.hmi .lx-devices-box:hover {
+  border-color: var(--border-strong);
+}
+
+.hmi .lx-devices-box:focus-within {
+  border-color: var(--accent);
+}
+
+.hmi .lx-devices-box input,
+.hmi .inline-search input {
+  min-height: 22px;
+  background: transparent;
+}
+
+/* 고르는 칩(레벨 · 그룹 · Logger): 고르면 흑연색으로 채운다 */
+.hmi .lf-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  transition: background 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+.hmi .lf-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.hmi .lf-chip.on,
+.hmi .lf-chip.on:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.hmi .lf-chip.on .lx-code {
+  opacity: 0.85;
+}
+
+.hmi .lx-seg {
+  background: var(--surface);
+}
+
+.hmi .lx-seg button {
+  min-height: 28px;
+  border-right-color: var(--border);
+  color: var(--text);
+}
+
+.hmi .lx-seg button:hover {
+  background: var(--surface-2);
+}
+
+.hmi .lx-seg button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 고른 장비 표시 · 적용한 조건 */
+.hmi .lx-tag,
+.hmi .lx-chip {
+  border-color: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.hmi .lx-tag button,
+.hmi .lx-chip button {
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.hmi .lx-tag button:hover,
+.hmi .lx-chip button:hover {
+  background: var(--border-2);
+  color: var(--text);
+}
+
+.hmi .lx-count {
+  border-radius: var(--radius-sm);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.hmi .lx-dirty {
+  color: var(--warn);
+}
+
+.hmi .lx-advanced {
+  border-top-style: solid;
+}
+
+.hmi .lx-type-list {
+  background: var(--field);
+}
+
+/* 펼침 목록(장비 고르기): 진한 테두리 하나, 그림자 없음 */
+.hmi .lx-devices-list,
+.hmi .device-combo-pop,
+.hmi .lx-tip {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.hmi .lx-devices-list button,
+.hmi .device-combo-pop li {
+  border-radius: 0;
+  color: var(--text);
+}
+
+.hmi .lx-devices-list button:hover,
+.hmi .lx-devices-list button:focus-visible,
+.hmi .device-combo-pop li:hover,
+.hmi .device-combo-pop li.active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ── 상태 문구 · 배지 ──────────────────────────────── */
+.hmi .status.error,
+.hmi .lx-invalid {
+  border-color: #dfa3aa;
+}
+
+/* 로그 레벨: 정상 범위(DEBUG · INFO)는 회색 글자만, WARN · ERROR 는 옅은 바탕 + 색 글자, FATAL 은 빨강 채움 */
+.hmi .level-badge {
+  min-width: 46px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hmi .level-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.hmi .level-badge.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.hmi .level-badge.fatal {
+  background: var(--danger);
+  color: #fff;
+}
+
+.hmi .badge {
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  letter-spacing: 0;
+}
+
+.hmi .b-error,
+.hmi .b-fatal,
+.hmi .b-형식-오류,
+.hmi .b-실패 {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.hmi .b-warn,
+.hmi .b-중지됨 {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* ── 표: 평평하게 · 줄 구분선 ──────────────────────── */
+.hmi th {
+  padding: 6px 10px;
+  border-bottom-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.hmi td {
+  padding: 6px 10px;
+  color: var(--text);
+}
+
+.hmi td.mono,
+.hmi .message-cell {
+  color: var(--text-2);
+}
+
+.hmi .vehicle-cell,
+.hmi .lx-device-link {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.hmi .lx-device-link {
+  text-decoration-color: var(--border-strong);
+}
+
+.hmi .logs-table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.hmi .logs-table tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 오류 · 경고 줄은 옅은 바탕으로만 알린다(레벨 배지가 같이 있다) */
+.hmi .error-row,
+.hmi .error-row:hover {
+  background: rgb(194 31 50 / 7%);
+}
+
+.hmi .warn-row,
+.hmi .warn-row:hover {
+  background: rgb(201 130 0 / 9%);
+}
+
+.hmi .category,
+.hmi .tz,
+.hmi .lx-wait {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.hmi .pagination {
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.hmi .pagination:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.hmi .table-footer,
+.hmi .log-header-right,
+.hmi .lx-group-tools,
+.hmi .empty {
+  color: var(--text-2);
+}
+
+.hmi .empty {
+  padding: 28px 16px;
+  font-size: 13px;
+}
+
+/* 통계 장비 순위: 전체 로그 · 오류 로그 수는 오른쪽 맞춤 */
+.hmi .trend-devices th:nth-child(2),
+.hmi .trend-devices th:nth-child(3),
+.hmi .trend-devices td:nth-child(2),
+.hmi .trend-devices td:nth-child(3) {
+  text-align: right;
+}
+
+.hmi .trend-devices th:nth-child(4),
+.hmi .trend-devices td:nth-child(4) {
+  padding-left: 32px;
+}
+
+/* 건수는 고정폭 글꼴이 아니라 본문 글꼴(자리 폭은 tabular-nums) — 고정폭은 장비 ID · 시각 · 로그 줄에만 */
+.hmi .trend-devices td.mono {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.hmi .trend-note {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.hmi .trend-note.error {
+  color: var(--danger);
+}
+
+/* ── 옆 판 안 화면: 판 안의 판을 없앤다 ─────────────── */
+/* 옆 판이 이미 한 겹이라 안쪽 패널은 테두리 · 배경 없이 제목줄 구분선만 둔다 */
+.hmi .tour-modal .panel {
+  overflow: visible;
+  margin-bottom: 20px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.hmi .tour-modal .panel-header {
+  min-height: 0;
+  padding: 0 0 6px;
+  border-bottom-color: var(--border);
+}
+
+.hmi .tour-modal .panel-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.hmi .tour-modal .panel-body {
+  padding: 12px 0 0;
+}
+
+.hmi .tour-modal .lx-search .panel-body {
+  padding-top: 0;
+}
+
+/* 결과 표 위 정렬 줄 · 오류 판 제목 줄 */
+.hmi .tour-modal .logs-panel .panel-header {
+  align-items: flex-end;
+  padding: 0 0 6px;
+  border-bottom: 0;
+}
+
+.hmi .tour-modal .log-tabs {
+  height: auto;
+}
+
+.hmi .tour-modal .log-tabs > span {
+  border-bottom: 0;
+  font-size: 14px;
+}
+
+.hmi .tour-modal .log-tabs > span > span {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.hmi .tour-modal .log-header-right .dot {
+  display: none;
+}
+
+.hmi .tour-modal .filter-bar {
+  padding: 0 0 8px;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.hmi .tour-modal .filter-bar select,
+.hmi .lx-group-tools select {
+  min-height: 28px;
+  padding: 2px 24px 2px 8px;
+  font-size: 13px;
+}
+
+/* 표 머리줄은 판을 굴려도 위에 남는다 — 가로로 넘치는 표는 판 본문이 굴린다(.table-scroll 이 굴리면 머리줄이 붙지 않는다) */
+.hmi .tour-modal .table-scroll {
+  overflow: visible;
+  border-top: 1px solid var(--border);
+}
+
+/* top 은 판 본문(.tour-modal-body) 위 여백 14px 만큼 음수 — 0 이면 머리줄이 본문 위 끝에서 14px 떠서 그 틈으로 줄이 비쳐 보였다 */
+.hmi .tour-modal th {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.hmi .tour-modal td.message-cell,
+.hmi .tour-modal .message-cell {
+  max-width: 300px;
+}
+
+.hmi .tour-modal .table-footer,
+.hmi .tour-modal .lx-group-head,
+.hmi .tour-modal .lx-group-empty,
+.hmi .tour-modal .trend-empty {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.hmi .tour-modal .lx-group-head {
+  background: transparent;
+}
+
+.hmi .tour-modal .lx-scope-note {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.hmi .tour-modal .status {
+  margin: 0 0 14px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.hmi .status.error {
+  padding: 8px 10px;
+  border: 1px solid #dfa3aa;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.hmi .tour-modal .trend-filters {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+}
+
+/* ── 통계 요약: 이름 + 수를 한 줄로(현황 줄과 같은 읽기) ── */
+/* 칸 사이는 세로선, 수는 평소 검정 · 오류가 1건 이상이면 빨강. 값 · 순서는 그대로(StatsView) */
+.hmi .lx-summary {
+  margin-bottom: 20px;
+}
+
+.hmi .lx-cards {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.hmi .lx-card {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 18px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hmi .lx-card:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.hmi .lx-card-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hmi .lx-card strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hmi .lx-reasons {
+  flex-basis: 100%;
+  flex-direction: column;
+  padding-left: 0;
+  border-top: 1px solid var(--border-2);
+  border-left: 0;
+}
+
+.hmi .lx-reasons ul {
+  min-width: 240px;
+}
+
+.hmi .lx-stat-note {
+  font-size: 12px;
+}
+
+.hmi .lx-mock {
+  border-style: solid;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+/* ── 시간대별 분포: 막대는 회색, 오류는 빨강(범례에 이름) ── */
+.hmi .lx-sw {
+  border-radius: 1px;
+}
+
+.hmi .lx-sw.total {
+  background: #8a939c;
+}
+
+.hmi .lx-bar.total {
+  fill: #8a939c;
+}
+
+.hmi .lx-chart g.on .lx-bar.total {
+  fill: var(--accent);
+}
+
+.hmi .lx-legend {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.hmi .lx-chart-empty {
+  border: 0;
+  border-bottom: 1px solid var(--border-2);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.hmi .lx-chart svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hmi .lx-chev {
+  transition: none;
+}
+
+/* ── 고른 기기 패널 안(부품 목록 · 부품 상세 · 최근 로그) ── */
+/* 부품 목록은 상자 여섯 개 대신 구분선 줄. 고른 줄은 진한 회색 바탕(aria-pressed 로도 알린다) */
+.hmi .vd-parts-list {
+  gap: 0;
+  border-top: 1px solid var(--border-2);
+}
+
+.hmi .vd-part {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--border-2);
+  border-radius: 0;
+  transition: background 0.15s ease-out;
+}
+
+.hmi button.vd-part:hover {
+  background: var(--surface-2);
+}
+
+.hmi button.vd-part:active {
+  background: var(--border-2);
+}
+
+.hmi .vd-part.selected,
+.hmi button.vd-part.selected:hover {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+
+.hmi button.vd-part:focus-visible {
+  outline-offset: -2px;
+}
+
+.hmi .vd-part-name strong,
+.hmi .vd-part-name small {
+  font-size: 13px;
+}
+
+/* 부품 상태: 정상 · 확인 불가는 회색, 주의 · 이상만 색 */
+.hmi .vd-part-state {
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hmi .vd-part-metrics {
+  gap: 0 14px;
+  border-top: 1px solid var(--border-2);
+}
+
+.hmi .vd-part-metrics > div {
+  padding: 5px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-2);
+  border-radius: 0;
+}
+
+.hmi .vd-part-metrics dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hmi .vd-part-metrics dd {
+  margin-top: 1px;
+  font-size: 13px;
+}
+
+.hmi .vd-part-placeholder {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.hmi .vd-part-detail-head {
+  margin-bottom: 8px;
+}
+
+.hmi .vd-log {
+  justify-content: start;
+  border-radius: 0;
+}
+
+.hmi .vd-log:focus-visible {
+  outline-offset: -2px;
+}
+
+.hmi .vd-log-time,
+.hmi .vd-log-name {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.hmi .vd-log-name {
+  color: var(--text);
+}
+
+.hmi .vd-log-filters select {
+  height: 28px;
+  padding: 0 22px 0 6px;
+}
+
+.hmi .vd-empty,
+.hmi .vd-note {
+  font-size: 13px;
+}
+
+/* ── 로그 상세 창(body 에 붙는다) ──────────────────── */
+.hmi .log-modal > .panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 40px;
+  padding: 0 12px 0 16px;
+  border-bottom-color: var(--border);
+  background: var(--surface-2);
+}
+
+.hmi .log-modal > .panel-header h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.hmi .log-modal > .panel-header .button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.hmi .modal-body {
+  padding: 14px 16px 20px;
+}
+
+.hmi .modal-body h3 {
+  margin: 22px 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* 머리줄 제목은 줄 안에 놓인다(위 h3 여백을 지운다) */
+.hmi .ld-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.hmi .modal-body p {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.hmi .ctx-list {
+  border-color: var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.hmi button.ctx-pick:hover {
+  background: var(--surface-2);
+}
+
+/* 기준 줄 · 처음 연 줄: 옆 색 띠 대신 바탕 · 굵기 · '처음' 표시 */
+.hmi .ctx-list li.ctx-anchor {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.hmi .ctx-list li.ctx-origin {
+  box-shadow: none;
+}
+
+.hmi .ctx-origin-tag {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.hmi .timeline > div,
+.hmi .timeline em {
+  font-size: 13px;
+}

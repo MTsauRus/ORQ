@@ -1,0 +1,864 @@
+{
+  "note": [
+    "DSH-516 변환 규칙 공용 시험 데이터. 입력은 모두 지어낸 값(대외비 §0). 기준은 프론트 normalize.ts의 normalizeRecord.",
+    "expected는 NormalizeResult 그대로: {ok:true, body:{k:...}} = 위치 이벤트, {ok:true, body:{k:'heard'}} = 위치 없음(수신만), {ok:true, body:null} = 위치와 무관, {ok:false, reason} = 관련 이벤트인데 필수 필드 결함.",
+    "기대값은 frontend/scripts/check-live-normalize-cases.ts --write 가 프론트 함수로 만든다. 서버 LiveNormalizerTest · 프론트 스크립트가 같은 파일을 통과해야 한다."
+  ],
+  "cases": [
+    {
+      "name": "status 정상",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "mth": "send",
+        "at_point": 1188,
+        "ahead_point": 1201,
+        "gap_mm": 812,
+        "vel": 2950,
+        "goal_point": 1420
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "status",
+          "cur": 1188,
+          "next": 1201,
+          "dest": 1420,
+          "vel": 2950,
+          "remain": 812
+        }
+      }
+    },
+    {
+      "name": "status 선택 필드 없음",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 7
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "status",
+          "cur": 7,
+          "next": null,
+          "dest": null,
+          "vel": null,
+          "remain": null
+        }
+      }
+    },
+    {
+      "name": "status remain 0 · vel 0 · next == cur(정차)",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 7,
+        "ahead_point": 7,
+        "gap_mm": 0,
+        "vel": 0,
+        "goal_point": null
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "status",
+          "cur": 7,
+          "next": 7,
+          "dest": null,
+          "vel": 0,
+          "remain": 0
+        }
+      }
+    },
+    {
+      "name": "status remain 실수 · vel 실수",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 7,
+        "ahead_point": 8,
+        "gap_mm": 12.5,
+        "vel": 0.5
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "status",
+          "cur": 7,
+          "next": 8,
+          "dest": null,
+          "vel": 0.5,
+          "remain": 12.5
+        }
+      }
+    },
+    {
+      "name": "status at_point 없음 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "ahead_point": 8
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "status at_point 0 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 0
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "status at_point 음수 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": -3
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "status at_point 실수 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 7.5
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "status at_point 문자열 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": "7"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "status ahead_point 문자열 · dest 0 → null",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": {
+        "at_point": 7,
+        "ahead_point": "8",
+        "goal_point": 0,
+        "vel": "fast",
+        "gap_mm": null
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "status",
+          "cur": 7,
+          "next": null,
+          "dest": null,
+          "vel": null,
+          "remain": null
+        }
+      }
+    },
+    {
+      "name": "status data 없음 → heard",
+      "grp": "COM",
+      "ev": "UNIT_REPORT",
+      "data": null,
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "through 정상",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "through",
+        "edge_id": 3301,
+        "src_point": 1188,
+        "dst_point": 1201
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "through",
+          "link": 3301,
+          "from": 1188,
+          "to": 1201
+        }
+      }
+    },
+    {
+      "name": "through src_point 없음 → 결함",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "through",
+        "edge_id": 3301,
+        "dst_point": 1201
+      },
+      "expected": {
+        "ok": false,
+        "reason": "src_point"
+      }
+    },
+    {
+      "name": "through dst_point 0 → 결함",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "through",
+        "edge_id": 3301,
+        "src_point": 1188,
+        "dst_point": 0
+      },
+      "expected": {
+        "ok": false,
+        "reason": "dst_point"
+      }
+    },
+    {
+      "name": "gate edge_id 없음 → 결함(종류 무관)",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "through",
+        "src_point": 1,
+        "dst_point": 2
+      },
+      "expected": {
+        "ok": false,
+        "reason": "edge_id"
+      }
+    },
+    {
+      "name": "gate edge_id 문자열 → 결함",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "blocked",
+        "edge_id": "3301",
+        "node": 1201
+      },
+      "expected": {
+        "ok": false,
+        "reason": "edge_id"
+      }
+    },
+    {
+      "name": "pass-wait 정상",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "blocked",
+        "edge_id": 3301,
+        "node": 1201,
+        "by": "zcu",
+        "holder": "OHT-0042",
+        "zcu": "Z12"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pass-wait",
+          "link": 3301,
+          "node": 1201,
+          "by": "zcu",
+          "holder": "OHT-0042",
+          "zcu": "Z12"
+        }
+      }
+    },
+    {
+      "name": "pass-wait by 없음 → unknown · holder 빈 문자열 → null",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "blocked",
+        "edge_id": 3301,
+        "node": 1201,
+        "holder": "",
+        "zcu": null
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pass-wait",
+          "link": 3301,
+          "node": 1201,
+          "by": "unknown",
+          "holder": null,
+          "zcu": null
+        }
+      }
+    },
+    {
+      "name": "pass-wait by 숫자 → unknown",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "blocked",
+        "edge_id": 3301,
+        "node": 1201,
+        "by": 3
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pass-wait",
+          "link": 3301,
+          "node": 1201,
+          "by": "unknown",
+          "holder": null,
+          "zcu": null
+        }
+      }
+    },
+    {
+      "name": "pass-wait node 없음 → 결함",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "blocked",
+        "edge_id": 3301,
+        "by": "ocs"
+      },
+      "expected": {
+        "ok": false,
+        "reason": "node"
+      }
+    },
+    {
+      "name": "pass-ok 정상",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "approved",
+        "edge_id": 3290,
+        "node": 1188,
+        "held_ms": 450
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pass-ok",
+          "link": 3290,
+          "node": 1188,
+          "waitMs": 450
+        }
+      }
+    },
+    {
+      "name": "pass-ok held_ms 문자열 → null",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "approved",
+        "edge_id": 3290,
+        "node": 1188,
+        "held_ms": "450"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pass-ok",
+          "link": 3290,
+          "node": 1188,
+          "waitMs": null
+        }
+      }
+    },
+    {
+      "name": "pass-ok node 없음 → 결함",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "approved",
+        "edge_id": 3290
+      },
+      "expected": {
+        "ok": false,
+        "reason": "node"
+      }
+    },
+    {
+      "name": "gate 모르는 값 → heard",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "gate": "pending",
+        "edge_id": 3290,
+        "node": 1188
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "gate 없음(edge_id 있음) → heard",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": {
+        "edge_id": 3290,
+        "node": 1188
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "gate data 없음 → 결함(edge_id)",
+      "grp": "MOT",
+      "ev": "GATE_CHECK",
+      "data": null,
+      "expected": {
+        "ok": false,
+        "reason": "edge_id"
+      }
+    },
+    {
+      "name": "arrival 정상",
+      "grp": "MOT",
+      "ev": "REACHED",
+      "data": {
+        "node": 1420,
+        "dest": true
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "arrival",
+          "node": 1420
+        }
+      }
+    },
+    {
+      "name": "arrival node 없음 → 결함",
+      "grp": "MOT",
+      "ev": "REACHED",
+      "data": {
+        "dest": true
+      },
+      "expected": {
+        "ok": false,
+        "reason": "node"
+      }
+    },
+    {
+      "name": "arrival node 실수 → 결함",
+      "grp": "MOT",
+      "ev": "REACHED",
+      "data": {
+        "node": 1420.0001
+      },
+      "expected": {
+        "ok": false,
+        "reason": "node"
+      }
+    },
+    {
+      "name": "at-node 정상(phase end · result ok)",
+      "grp": "SEQ",
+      "ev": "LOCATE",
+      "data": {
+        "phase": "end",
+        "result": "ok",
+        "node": 55
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "at-node",
+          "node": 55,
+          "via": "find-node"
+        }
+      }
+    },
+    {
+      "name": "find_node phase start → heard",
+      "grp": "SEQ",
+      "ev": "LOCATE",
+      "data": {
+        "phase": "start"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "find_node end · result fail → heard",
+      "grp": "SEQ",
+      "ev": "LOCATE",
+      "data": {
+        "phase": "end",
+        "result": "fail",
+        "node": 55
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "find_node end · node 없음 → heard",
+      "grp": "SEQ",
+      "ev": "LOCATE",
+      "data": {
+        "phase": "end",
+        "result": "ok"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "pause start",
+      "grp": "MOT",
+      "ev": "HALT",
+      "data": {
+        "phase": "start",
+        "reason": "lidar"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pause",
+          "phase": "start",
+          "reason": "lidar"
+        }
+      }
+    },
+    {
+      "name": "pause end · reason 없음",
+      "grp": "MOT",
+      "ev": "HALT",
+      "data": {
+        "phase": "end"
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "pause",
+          "phase": "end",
+          "reason": null
+        }
+      }
+    },
+    {
+      "name": "pause phase 이상 → 결함",
+      "grp": "MOT",
+      "ev": "HALT",
+      "data": {
+        "phase": "hold"
+      },
+      "expected": {
+        "ok": false,
+        "reason": "phase"
+      }
+    },
+    {
+      "name": "go 정상(stop 있음)",
+      "grp": "MOT",
+      "ev": "MOVE_ORDER",
+      "data": {
+        "step": "add",
+        "src_point": 1201,
+        "dst_point": 1305,
+        "halt_point": 1305
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "go",
+          "from": 1201,
+          "to": 1305,
+          "stop": 1305
+        }
+      }
+    },
+    {
+      "name": "go stop 0 → null",
+      "grp": "MOT",
+      "ev": "MOVE_ORDER",
+      "data": {
+        "step": "exec",
+        "src_point": 1201,
+        "dst_point": 1305,
+        "halt_point": 0
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "go",
+          "from": 1201,
+          "to": 1305,
+          "stop": null
+        }
+      }
+    },
+    {
+      "name": "go stop 없음 → null",
+      "grp": "MOT",
+      "ev": "MOVE_ORDER",
+      "data": {
+        "src_point": 1201,
+        "dst_point": 1305
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "go",
+          "from": 1201,
+          "to": 1305,
+          "stop": null
+        }
+      }
+    },
+    {
+      "name": "go dst_point 없음 → 결함",
+      "grp": "MOT",
+      "ev": "MOVE_ORDER",
+      "data": {
+        "src_point": 1201
+      },
+      "expected": {
+        "ok": false,
+        "reason": "dst_point"
+      }
+    },
+    {
+      "name": "go src_point 문자열 → 결함",
+      "grp": "MOT",
+      "ev": "MOVE_ORDER",
+      "data": {
+        "src_point": "1201",
+        "dst_point": 1305
+      },
+      "expected": {
+        "ok": false,
+        "reason": "src_point"
+      }
+    },
+    {
+      "name": "path 정상",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "action": "full",
+        "path": [
+          1201,
+          1305,
+          1420
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "path",
+          "nodes": [
+            1201,
+            1305,
+            1420
+          ]
+        }
+      }
+    },
+    {
+      "name": "path 2개(최소)",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "path": [
+          1201,
+          1305
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "path",
+          "nodes": [
+            1201,
+            1305
+          ]
+        }
+      }
+    },
+    {
+      "name": "path 1개 → 결함",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "path": [
+          1201
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "reason": "path"
+      }
+    },
+    {
+      "name": "path 빈 배열 → 결함",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "path": []
+      },
+      "expected": {
+        "ok": false,
+        "reason": "path"
+      }
+    },
+    {
+      "name": "path 비정수 포함 → 결함",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "path": [
+          1201,
+          "1305",
+          1420
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "reason": "path"
+      }
+    },
+    {
+      "name": "path 0 포함 → 결함",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "path": [
+          1201,
+          0
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "reason": "path"
+      }
+    },
+    {
+      "name": "path 배열 아님(search · 경로 없음) → heard",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": {
+        "action": "search",
+        "route_len": 0
+      },
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "path data 없음 → heard",
+      "grp": "MOT",
+      "ev": "ROUTE_PLAN",
+      "data": null,
+      "expected": {
+        "ok": true,
+        "body": {
+          "k": "heard"
+        }
+      }
+    },
+    {
+      "name": "무관(SEQ/PHASE_SHIFT) → null",
+      "grp": "SEQ",
+      "ev": "PHASE_SHIFT",
+      "data": {
+        "seq": "MAIN",
+        "from": "IDLE",
+        "to": "DRIVING"
+      },
+      "expected": {
+        "ok": true,
+        "body": null
+      }
+    },
+    {
+      "name": "무관(COM/HOST_ORDER) → null",
+      "grp": "COM",
+      "ev": "HOST_ORDER",
+      "data": {
+        "at_point": 7
+      },
+      "expected": {
+        "ok": true,
+        "body": null
+      }
+    },
+    {
+      "name": "무관(HTH/VITALS · data 없음) → null",
+      "grp": "HTH",
+      "ev": "VITALS",
+      "data": null,
+      "expected": {
+        "ok": true,
+        "body": null
+      }
+    },
+    {
+      "name": "ev만 같고 grp 다름(TRF/REACHED) → null",
+      "grp": "TRF",
+      "ev": "REACHED",
+      "data": {
+        "node": 1
+      },
+      "expected": {
+        "ok": true,
+        "body": null
+      }
+    }
+  ]
+}

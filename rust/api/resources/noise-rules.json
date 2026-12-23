@@ -1,0 +1,36 @@
+{
+  "version": "noise-v1",
+  "basis": "주기 표본 또는 반복 대기인 종류. 레벨까지 같아야 한다. ERROR/FATAL 레벨 규칙은 둘 수 없고 형식 오류(INVALID)와 규칙에 없는 이벤트는 언제나 신호(none)다.",
+  "rules": [
+    {
+      "class": "periodic",
+      "level": "DEBUG",
+      "events": [
+        "DEV/LOOP_STATS",
+        "POS/TAG_ADJUST",
+        "MOT/RUN_SAMPLE",
+        "POS/TAG_READ",
+        "COM/UNIT_REPORT",
+        "POS/COORD",
+        "COM/LINK_STATE",
+        "POS/OFFSET_CALC",
+        "COM/LINK_METRIC",
+        "TRF/LIFT_SAMPLE"
+      ]
+    },
+    {
+      "class": "repeat",
+      "level": "WARN",
+      "events": [
+        "MOT/GATE_CHECK"
+      ],
+      "data": {
+        "gate": "blocked"
+      },
+      "episode": {
+        "key": "node",
+        "maxGapMs": 1000
+      }
+    }
+  ]
+}

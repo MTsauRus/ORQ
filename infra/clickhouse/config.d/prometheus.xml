@@ -1,0 +1,12 @@
+<!-- OPS-806 · ClickHouse 내장 Prometheus 출구. 같은 Docker 네트워크의 관측 에이전트만 긁는다(:9363, 호스트에 열지 않음).
+     metrics = system.metrics(현재 값), events = system.events(누적), asynchronous_metrics = parts · 메모리 · 디스크.
+     에이전트가 대시보드에 쓰는 지표만 남긴다(infra/observability/prometheus/agent.yml 의 clickhouse 작업). -->
+<clickhouse>
+    <prometheus>
+        <endpoint>/metrics</endpoint>
+        <port>9363</port>
+        <metrics>true</metrics>
+        <events>true</events>
+        <asynchronous_metrics>true</asynchronous_metrics>
+    </prometheus>
+</clickhouse>

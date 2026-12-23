@@ -1,0 +1,18 @@
+# BUF-303 격리 재투입 1회 실행 프로필. 격리 토픽에서 아직 재투입하지 않은 레코드를 원 토픽으로 되돌리고 끝난다.
+# 이 프로필은 store 역할을 함께 켠다(application.yaml spring.profiles.group, SRV-208).
+#   docker compose -p oht-prototype -f infra/compose.prototype.yml run --rm --no-deps \
+#     -e SPRING_PROFILES_ACTIVE=quarantine-replay [-e OHT_PIPELINE_QUARANTINE_REPLAY_DRY_RUN=true] backend
+# 웹 서버 · 저장 워커 · 상태 수집기를 켜지 않고, 토픽을 만들거나 설정을 바꾸지도 않는다.
+spring:
+  main:
+    web-application-type: none
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
+      modify-topic-configs: false
+
+oht:
+  pipeline:
+    monitor-interval: 0s

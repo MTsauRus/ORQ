@@ -1,0 +1,8 @@
+# OPS-806 · 수집 대상(file_sd). 프로필 = 이 폴더 이름(OHT_OBS_TARGETS). 대상이 없는 작업은 [] 로 둔다(파일은 항상 있어야 한다).
+# 프로필 dist-d-store2(OPS-817 배치 C′): D 노트북 compose.db.yml(oht-db) + split-d.yml 의 store · store-2(--profile store2-on-d). 셋 다 oht-db-net 에서 이름으로 긁는다.
+- targets: ['store:8080']
+  labels:
+    role: store
+- targets: ['store-2:8080']
+  labels:
+    role: store

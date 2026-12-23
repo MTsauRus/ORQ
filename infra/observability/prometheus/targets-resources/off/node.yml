@@ -1,0 +1,2 @@
+# OPS-806 · 자원 수집 대상. OHT_OBS_RESOURCES=on 이면 obs-agent compose 의 resources profile(cAdvisor·node-exporter·container-info)을 함께 띄운다.
+[]

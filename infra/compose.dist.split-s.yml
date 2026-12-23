@@ -1,0 +1,14 @@
+# OPS-814 · 배치 B(2026-11-05, 결정 0034) — S PC 쪽 overlay. compose.dist.yml 뒤에 겹친다(단독 실행 불가).
+#   S = LB · ingest · api · Kafka,  D = ClickHouse + store.  store 는 D 가 띄우므로 S 의 app profile 에서 뺀다.
+#   docker compose --env-file infra/dist/s.env -p oht-dist -f infra/compose.dist.yml -f infra/compose.dist.split-s.yml \
+#     [-f infra/compose.dist.rust.yml] --profile app --profile kafka up -d
+#   원클릭: bench\kit\서버 켜기 (store 없이).cmd · 서버 켜기 (Rust, store 없이).cmd  (ops814-s-up.ps1 -NoStore)
+#
+# D 의 store 가 이 PC 의 Kafka 에 붙어야 하므로 s.env 에서 HOST 리스너를 LAN 에 연다(런처가 127.0.0.1 이면 LB 바인드 IP 로 고친다):
+#   OHT_DIST_KAFKA_BIND_IP=<S LAN IP>   OHT_DIST_KAFKA_ADVERTISED_HOST=<S LAN IP>   OHT_DIST_KAFKA_HOST_PORT=19692
+# 방화벽: S 에서 19692 를 D IP 에만 허용. Kafka 광고 주소가 틀리면 bootstrap 은 되고 fetch 가 조용히 실패한다(compose.dist.yml 머리말).
+# 관측: 이 PC 의 oht-backend 대상은 targets/dist-s-nostore(ingest-1 · api). store 는 D 의 에이전트(host=dist-d)가 긁는다.
+services:
+  store:
+    # app profile 에서 제외. 이름을 남겨 두는 이유: rust overlay · 08 지표가 서비스 이름(store)으로 찾는다. 다른 profile 로 바꿔 두면 up 에서 뜨지 않는다.
+    profiles: !override [store-on-d]

@@ -1,0 +1,344 @@
+# SRV-208: same backend image, isolated ingest/store/api roles.
+# Default: one ingest. Add --profile scale2 for two. Existing compose.lb.yml is unchanged.
+# State and named volumes belong to this project. Never use down -v to roll back.
+name: oht-lb-scale
+services:
+  lb:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/frontend/Dockerfile
+      args:
+        NGINX_IMAGE: ${OHT_LB_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      NGINX_ENVSUBST_FILTER: ^OHT_LB_
+      OHT_LB_INGEST_UPSTREAM: ingest:8080
+      OHT_LB_API_UPSTREAM: api:8080
+      # OPS-817 · upstream 여러 대. 공백 구분 host:port 목록(예 "192.168.0.15:18080 192.168.0.16:18080"). 비우면 위 한 대 그대로.
+      OHT_LB_INGEST_UPSTREAMS: ${OHT_LB_INGEST_UPSTREAMS:-}
+      OHT_LB_API_UPSTREAMS: ${OHT_LB_API_UPSTREAMS:-}
+      OHT_LB_UPSTREAM_MAX_FAILS: ${OHT_LB_UPSTREAM_MAX_FAILS:-1}
+      OHT_LB_UPSTREAM_FAIL_TIMEOUT: ${OHT_LB_UPSTREAM_FAIL_TIMEOUT:-10s}
+      OHT_LB_RESOLVER: ${OHT_LB_RESOLVER:-127.0.0.11}
+      OHT_LB_PROXY_CONNECT_TIMEOUT: ${OHT_LB_PROXY_CONNECT_TIMEOUT:-3s}
+      OHT_LB_PROXY_SEND_TIMEOUT: ${OHT_LB_PROXY_SEND_TIMEOUT:-30s}
+      OHT_LB_PROXY_READ_TIMEOUT: ${OHT_LB_PROXY_READ_TIMEOUT:-30s}
+      OHT_LB_CLIENT_BODY_TIMEOUT: ${OHT_LB_CLIENT_BODY_TIMEOUT:-30s}
+    volumes:
+    - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    - ./lb/templates:/etc/nginx/templates:ro
+    # OPS-817 · upstream 블록 렌더링(기동 때 conf.d 에 생성)
+    - ./lb/docker-entrypoint.d/25-oht-upstreams.sh:/docker-entrypoint.d/25-oht-upstreams.sh:ro
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/state/lb-cache
+      target: /var/cache/nginx
+      bind:
+        create_host_path: true
+    tmpfs:
+    - /etc/nginx/conf.d
+    ulimits:
+      nofile:
+        soft: 16384
+        hard: 16384
+    ports:
+    - ${OHT_LB_BIND_IP:-127.0.0.1}:${OHT_LB_PORT:-18100}:80
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O /dev/null http://127.0.0.1/healthz || exit 1
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      ingest-1:
+        condition: service_started
+      api:
+        condition: service_started
+    restart: unless-stopped
+  kafka:
+    image: apache/kafka:4.3.1
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      CLUSTER_ID: b3BzODA0LWxiLWthZmthMQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://127.0.0.1:${OHT_LB_KAFKA_HOST_PORT:-19292}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+    # BUF-306: project named volume by default (Windows bind mount slows every Kafka write). Linux host: OHT_LB_KAFKA_DATA=<path>.
+    - ${OHT_LB_KAFKA_DATA:-kafka-data}:/var/lib/kafka/data
+    ports:
+    - 127.0.0.1:${OHT_LB_KAFKA_HOST_PORT:-19292}:19092
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.34.13
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      CLICKHOUSE_DB: oht
+      CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+    - ${OHT_LB_CLICKHOUSE_DATA:-clickhouse-data}:/var/lib/clickhouse
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/state/clickhouse-log
+      target: /var/log/clickhouse-server
+      bind:
+        create_host_path: true
+    - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+    - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+    # OPS-806 · 내장 Prometheus 출구(:9363, 같은 네트워크의 관측 에이전트만)
+    - ./clickhouse/config.d/prometheus.xml:/etc/clickhouse-server/config.d/zz-oht-prometheus.xml:ro
+    ports:
+    - 127.0.0.1:${OHT_LB_CLICKHOUSE_HOST_PORT:-18323}:8123
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O - http://127.0.0.1:8123/ping | grep -q Ok
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+  agent:
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      OHT_DEVICE_ID: ${OHT_DEVICE_ID:-OHT-0001}
+      OHT_INGEST_HOST: lb
+      OHT_INGEST_PORT: '80'
+      OHT_AGENT_LOG_LEVEL: ${OHT_AGENT_LOG_LEVEL:-info}
+      # BUF-301 요청 본문 gzip. 비압축은 OHT_AGENT_COMPRESS= (빈 값).
+      OHT_AGENT_COMPRESS: ${OHT_AGENT_COMPRESS-gzip}
+    volumes:
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/runs
+      target: /logs
+      read_only: true
+      bind:
+        create_host_path: true
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/state/agent-db
+      target: /fluent-bit/db
+      bind:
+        create_host_path: true
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/state/agent-buffer
+      target: /fluent-bit/buffer
+      bind:
+        create_host_path: true
+    - ../agent/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    ports:
+    - 127.0.0.1:${OHT_LB_AGENT_HOST_PORT:-12220}:2020
+    depends_on:
+      lb:
+        condition: service_healthy
+      ingest-1:
+        condition: service_healthy
+    # OPS-806 · 관측 에이전트 compose 의 서비스 이름도 agent 라 이름이 겹친다. 관측 대상은 이 별칭으로 긁는다.
+    networks:
+      default:
+        aliases: [oht-fluentbit]
+    restart: unless-stopped
+  ingest-1:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx384m
+      SPRING_PROFILES_ACTIVE: ingest
+      # SRV-215 위치 전용 토픽 복사(oht.live.v1). 실시간 스위치를 따른다.
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TAP_ENABLED:
+    volumes: []
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+    image: oht-srv208-backend:local
+    mem_limit: 512m
+    networks:
+      default:
+        aliases:
+        - ingest
+  ingest-2:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx384m
+      SPRING_PROFILES_ACTIVE: ingest
+      # SRV-215 위치 전용 토픽 복사(oht.live.v1). 실시간 스위치를 따른다.
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TAP_ENABLED:
+    volumes: []
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+    image: oht-srv208-backend:local
+    mem_limit: 512m
+    networks:
+      default:
+        aliases:
+        - ingest
+    profiles:
+    - scale2
+  store:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_STORE_CLICKHOUSE_URL: http://clickhouse:8123
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx512m
+      SPRING_PROFILES_ACTIVE: store
+      # BUF-303 봉투 결함 격리는 저장 역할만 쓴다(기본 켜짐, 격리 토픽도 store가 만든다). 끄려면 OHT_PIPELINE_QUARANTINE_ENABLED=false 로 up 한다.
+      # 기본값으로 돌리려면 변수를 지운다(unset). VAR= 처럼 빈 값으로 두면 시작에 실패한다.
+      OHT_PIPELINE_QUARANTINE_ENABLED:
+      OHT_PIPELINE_QUARANTINE_RETENTION:
+    volumes:
+    - type: bind
+      source: ${SRV208_SCRATCH:-../data/scratch/SRV-208}/state/store
+      target: /var/lib/oht-backend
+      bind:
+        create_host_path: true
+    depends_on:
+      kafka:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+    image: oht-srv208-backend:local
+    mem_limit: 768m
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      OHT_STORE_CLICKHOUSE_URL: http://clickhouse:8123
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx384m
+      SPRING_PROFILES_ACTIVE: api
+      # DSH-516 실시간 위치: api 역할이 ingest가 복사한 oht.live.v1을 그룹 없이 읽는다(SRV-215 · 결정 0028). 기본 켜짐.
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      OHT_LIVE_TOPIC:
+    volumes: []
+    depends_on:
+      kafka:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+    image: oht-srv208-backend:local
+    mem_limit: 512m
+  lb-metrics:
+    # OPS-806 · LB 접근 로그(syslog UDP, lb 의 localhost:5140) → route · 상태코드 지표(:9464). lb 의 네트워크 이름공간을 같이 써서
+    # 관측 에이전트는 lb:9464 로 긁는다. lb 를 다시 만들면 이 컨테이너도 다시 띄워야 한다(이름공간이 바뀜).
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    network_mode: "service:lb"
+    volumes:
+      - ./lb/metrics:/fluent-bit/etc:ro
+    depends_on:
+      lb: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+  kafka-exporter:
+    # OPS-806 · Kafka 를 store 와 따로 본다(store 가 죽어도 lag · offset · ISR 이 보이게). :9308, 호스트에 열지 않음.
+    # 토픽 offset 증가율 = 기록 줄/초(LogPublisher 가 레코드 1건 = 메시지 1건으로 보낸다).
+    image: ${OHT_OBS_KAFKA_EXPORTER_IMAGE:-danielqsj/kafka-exporter:v1.9.0}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    command:
+      - --kafka.server=kafka:9092
+      - --kafka.version=3.8.0
+      - '--topic.filter=^oht\..*'
+      - '--group.filter=^oht-.*'
+    depends_on:
+      kafka: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+volumes:
+  kafka-data: null
+  clickhouse-data: null

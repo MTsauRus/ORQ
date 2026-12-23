@@ -1,0 +1,705 @@
+/* DSH-513 화면 컴포넌트(로그 조회 · 준비 중 · 상태 문구 · 패널). 색은 index.css 토큰만 쓴다(레이아웃 시안 테마).
+   사이드바 · 위쪽 막대 · 제목줄은 styles/shell.css, 카드 · 입력 상자 · 탭 · 표는 styles/components.css. */
+
+/* ── 공통 요소 ──────────────────────────────────────── */
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.button {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.button.primary {
+  background: var(--grad-accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.text-button {
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+.dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dot.green {
+  background: var(--ok);
+}
+
+.dot.red {
+  background: var(--danger);
+}
+
+.dot.gray {
+  background: var(--muted);
+}
+
+.dot.amber {
+  background: var(--warn);
+}
+
+.dot.blue {
+  background: var(--info);
+}
+
+.panel {
+  overflow: hidden;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-2);
+}
+
+.panel-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.panel-body {
+  padding: 16px 18px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.b-error,
+.b-fatal,
+.b-형식-오류,
+.b-실패 {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.b-warn,
+.b-중지됨 {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.b-info,
+.b-정상,
+.b-실행-중 {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.b-debug {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.b-완료 {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+/* BUF-304 반복 · 주기 로그(기본 보기에서 숨김) */
+.b-주기,
+.b-반복 {
+  background: var(--noise-soft);
+  color: var(--noise);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status.error {
+  border-color: #efc9c9;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 50px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ── 조회 폼 · 필터 ─────────────────────────────────── */
+/* DSH-520: 장비 목록(DeviceCombo)이 패널 밖으로 잘리지 않게 */
+.panel.query-panel {
+  overflow: visible;
+}
+
+.query-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 14px;
+}
+
+.query-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.query-form input,
+.query-form select {
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.query-form input[type='number'] {
+  width: 84px;
+}
+
+.query-form .actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.tz {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  background: var(--border-2);
+  color: var(--muted);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-2);
+  background: var(--surface);
+}
+
+.filter-bar select {
+  padding: 7px 23px 7px 10px;
+  font-size: 12px;
+}
+
+.inline-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.inline-search input {
+  width: 180px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.filter-note {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ── 로그 표 ────────────────────────────────────────── */
+.logs-panel .panel-header {
+  min-height: 50px;
+  padding: 0 19px;
+}
+
+.log-tabs {
+  display: flex;
+  gap: 23px;
+  height: 50px;
+}
+
+.log-tabs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 2px solid var(--accent-text);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent-text);
+}
+
+.log-tabs > span > span {
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  background: var(--border-2);
+  color: var(--muted);
+}
+
+.log-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+  will-change: scroll-position;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  padding: 11px 17px;
+  border-bottom: 1px solid var(--border-2);
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+td {
+  padding: 12px 17px;
+  border-bottom: 1px solid var(--border-2);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.logs-table tbody tr {
+  cursor: pointer;
+}
+
+.logs-table tbody tr:hover {
+  background: var(--bg);
+}
+
+.vehicle-cell {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.category {
+  padding: 4px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+/* DSH-524 로그 레벨 배지(LevelBadge): 결과 표 · 기기 상세 최근 로그의 맨 앞 칸. 색 + 글자 */
+.level-badge {
+  display: inline-block;
+  min-width: 46px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.level-badge.info {
+  background: var(--accent-soft);
+  color: var(--info);
+}
+
+.level-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.level-badge.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.level-badge.fatal {
+  background: var(--danger);
+  color: #fff;
+}
+
+.message-cell {
+  max-width: 520px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.error-row {
+  background: #fffafa;
+}
+
+.error-row .message-cell {
+  color: var(--danger);
+}
+
+.warn-row {
+  background: #fffcf5;
+}
+
+.table-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.table-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--info-soft);
+  font-size: 12px;
+  color: var(--info);
+}
+
+/* ── 상세 창 ────────────────────────────────────────── */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  background: rgb(29 34 39 / 30%);
+}
+
+.log-modal {
+  width: 880px;
+  max-width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  will-change: scroll-position;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.modal-body {
+  padding: 25px;
+}
+
+.modal-body h3 {
+  margin: 20px 0 9px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.modal-body p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* 머리줄: 레벨 · 장비 · 이벤트 이름(제목) · 이벤트 코드 */
+.ld-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.ld-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+
+.ld-device,
+.ld-code {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.ld-device {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.ld-code {
+  color: var(--text-2);
+}
+
+.ld-head + .status {
+  margin: 10px 0 0;
+}
+
+/* 제목 옆 알림(문서 타입과 다름 …) — 정상일 때는 아무것도 붙지 않는다 */
+.ld-flag {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+/* 항목 목록: 두 열, 줄마다 이름(왼쪽 고정 폭) + 값, 줄 사이는 구분선. 긴 값(.wide)은 한 줄을 다 쓴다 */
+.ld-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 12px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.ld-fields > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-2);
+}
+
+.ld-fields > .wide {
+  grid-column: 1 / -1;
+}
+
+.ld-fields dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ld-fields dd {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.ld-fields dd.mono {
+  font-family: var(--mono);
+}
+
+/* JSON 상세 · 원문: 상자 없이 위아래 구분선만, 길면 그 안에서 굴린다 */
+.raw-line {
+  max-height: 280px;
+  margin: 6px 0 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-2);
+  border-bottom: 1px solid var(--border-2);
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .ld-fields {
+    grid-template-columns: 1fr;
+  }
+}
+.timeline > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-2);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.timeline .mono {
+  min-width: 78px;
+}
+
+.timeline em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-style: normal;
+}
+
+
+/* ── 요약 카드 ──────────────────────────────────────── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.stat {
+  padding: 15px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.stat-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat-value {
+  margin-top: 6px;
+  font-size: 25px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.stat-value > span {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.stat-value.red {
+  color: var(--danger);
+}
+
+.stat-value.green {
+  color: var(--ok);
+}
+
+.stat-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── 준비 중 ────────────────────────────────────────── */
+.coming-soon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.coming-soon ul {
+  margin: 10px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+.coming-soon strong {
+  color: var(--text-2);
+}
+
+/* ── 반응형(시안 기준점) ────────────────────────────── */
+@media (max-width: 1150px) {
+  .message-cell {
+    max-width: 280px;
+  }
+}
+
+@media (max-width: 900px) {
+  .log-header-right {
+    display: none;
+  }
+
+  .inline-search {
+    margin-left: 0;
+  }
+
+  .inline-search input {
+    width: 120px;
+  }
+
+  .coming-soon {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 이벤트 칸: 한글 이름 아래에 원본 grp / ev 코드를 작게 남긴다 */
+.event-code {
+  display: block;
+  font-size: 0.8em;
+  opacity: 0.7;
+}

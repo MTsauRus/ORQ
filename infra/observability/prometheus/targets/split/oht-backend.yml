@@ -1,0 +1,11 @@
+# OPS-806 · 수집 대상(file_sd). 프로필 = 이 폴더 이름(OHT_OBS_TARGETS). 대상이 없는 작업은 [] 로 둔다(파일은 항상 있어야 한다).
+# 프로필 split: 역할 분리 compose.lb.scale.yml(-p oht-lb-scale) 또는 분산 1대 compose.dist.yml 전체 profile(-p oht-dist). ingest-2 는 scale2 profile 때만 있어 넣지 않는다
+- targets: ['ingest-1:8080']
+  labels:
+    role: ingest
+- targets: ['store:8080']
+  labels:
+    role: store
+- targets: ['api:8080']
+  labels:
+    role: api

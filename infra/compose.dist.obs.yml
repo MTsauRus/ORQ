@@ -1,0 +1,111 @@
+# DSH-531 시연 · 한 PC 관측 — Prometheus + Grafana + 에이전트를 분산 compose(compose.dist.yml)와 같은 프로젝트로 띄우는 덮어쓰기.
+#   docker compose --env-file <env> -p oht-demo -f infra/compose.dist.yml -f infra/compose.dist.rust.yml -f infra/compose.dist.obs.yml \
+#     --profile app --profile kafka --profile clickhouse --profile obs up -d
+#   Grafana: http://127.0.0.1:3000 (익명 조회 가능, 편집은 admin) · Prometheus: http://127.0.0.1:9090 (basic auth)
+#
+# - 구성은 OPS-811 관측(compose.observability.yml · compose.obs-agent.yml)과 같은 이미지 · 설정 · 대시보드 · 계정 파일을 쓴다. 다른 점은 하나:
+#   에이전트가 이 프로젝트의 기본 네트워크에서 서비스 이름(lb · ingest-1 · store · api · clickhouse · kafka-exporter)으로 긁어
+#   같은 네트워크의 prometheus 로 remote_write 한다(바깥 네트워크 · SSH 터널 없음). 대상 목록은 targets/dist-1host(S+Q+D 한 대).
+# - --profile obs 를 켤 때만 뜬다. 6대 배치 관측(관측기 켜기.cmd → oht-obs 프로젝트)은 그대로이고 이 파일과 무관하다.
+# - 바인드 기본 127.0.0.1(OHT_OBS_BIND_IP). 계정은 secrets.example 의 로컬 시험용 공개 값이다 — 다른 PC 에 열 때는
+#   OHT_OBS_SECRETS_DIR 를 바꾼 계정 폴더로, Grafana 비밀번호 env 도 바꾼다. 0.0.0.0 금지(대외비 §0).
+# - 데이터는 이 프로젝트 volume(obs-*). `down -v` 는 관측 이력 · Grafana 설정까지 지운다.
+
+services:
+  prometheus:
+    profiles: [obs]
+    image: ${OHT_OBS_PROMETHEUS_IMAGE:-prom/prometheus:v3.13.5}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.config.file=/etc/prometheus/secrets/web.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${OHT_OBS_RETENTION:-7d}
+      - --storage.tsdb.retention.size=${OHT_OBS_RETENTION_SIZE:-2GB}
+    volumes:
+      - ./observability/prometheus/server.yml:/etc/prometheus/prometheus.yml:ro
+      - ${OHT_OBS_SECRETS_DIR:-./observability/secrets.example}:/etc/prometheus/secrets:ro
+      - obs-prometheus-data:/prometheus
+    ports:
+      - "${OHT_OBS_BIND_IP:-127.0.0.1}:${OHT_OBS_PROMETHEUS_PORT:-9090}:9090"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+    restart: unless-stopped
+
+  grafana:
+    profiles: [obs]
+    image: ${OHT_OBS_GRAFANA_IMAGE:-grafana/grafana:12.4.13}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${OHT_OBS_GRAFANA_ADMIN_USER:-admin}
+      # 로컬 시험용 기본값(obs.env.example 과 같다). 다른 PC 에 열 때는 env 로 바꾼다.
+      GF_SECURITY_ADMIN_PASSWORD: ${OHT_OBS_GRAFANA_ADMIN_PASSWORD:-admin_local_dev}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      OHT_OBS_GRAFANA_DS_USER: ${OHT_OBS_GRAFANA_DS_USER:-grafana}
+      OHT_OBS_GRAFANA_DS_PASSWORD: ${OHT_OBS_GRAFANA_DS_PASSWORD:-grafana_local_dev}
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./observability/grafana/pipeline:/usr/share/grafana/public/oht-pipeline:ro
+      - obs-grafana-data:/var/lib/grafana
+    ports:
+      - "${OHT_OBS_BIND_IP:-127.0.0.1}:${OHT_OBS_GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      prometheus: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+    restart: unless-stopped
+
+  # compose.obs-agent.yml 의 agent 와 같은 설정 렌더링(템플릿 치환 뒤 --agent 실행). 호스트 포트 없음.
+  obs-agent:
+    profiles: [obs]
+    image: ${OHT_OBS_PROMETHEUS_IMAGE:-prom/prometheus:v3.13.5}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    environment:
+      OHT_OBS_REMOTE_URL: http://prometheus:9090/api/v1/write
+      OHT_OBS_HOST_LABEL: ${OHT_OBS_HOST_LABEL:-demo-1}
+      OHT_OBS_AGENT_USER: ${OHT_OBS_AGENT_USER:-agent}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        [ -r /etc/prometheus/secrets/agent.password ] || { echo "agent.password missing in secrets dir" >&2; exit 1; }
+        sed -e "s|__REMOTE_URL__|$$OHT_OBS_REMOTE_URL|" -e "s|__HOST_LABEL__|$$OHT_OBS_HOST_LABEL|" -e "s|__AGENT_USER__|$$OHT_OBS_AGENT_USER|" \
+          /etc/prometheus/agent.template.yml > /tmp/agent.yml
+        exec /bin/prometheus --agent \
+          --config.file=/tmp/agent.yml \
+          --storage.agent.path=/prometheus \
+          --storage.agent.retention.min-time=5m \
+          --storage.agent.retention.max-time=4h \
+          --web.listen-address=:9090
+    volumes:
+      - ./observability/prometheus/agent.yml:/etc/prometheus/agent.template.yml:ro
+      - ./observability/prometheus/targets/${OHT_OBS_TARGETS:-dist-1host}:/etc/prometheus/targets:ro
+      - ./observability/prometheus/targets-resources/off:/etc/prometheus/targets-resources:ro
+      - ${OHT_OBS_SECRETS_DIR:-./observability/secrets.example}:/etc/prometheus/secrets:ro
+      - obs-agent-wal:/prometheus
+    depends_on:
+      prometheus: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+    restart: unless-stopped
+
+volumes:
+  obs-prometheus-data:
+  obs-grafana-data:
+  obs-agent-wal:

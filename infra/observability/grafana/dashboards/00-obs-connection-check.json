@@ -1,0 +1,67 @@
+{
+  "uid": "oht-obs-check",
+  "title": "00 · 관측 연결 점검 (업무 대시보드 아님)",
+  "description": "OPS-811 provisioning 확인용 최소 fixture. 에이전트가 긁고 있는지와 긁는 데 걸리는 시간만 본다. 업무 지표 패널은 OPS-806.",
+  "tags": ["ops-811", "fixture"],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "host (노트북 라벨)",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "oht-prometheus" },
+        "query": "label_values(up{job=\"oht-backend\"}, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "up{job=\"oht-backend\"} — 1이면 긁히는 중, 0이면 대상 DOWN, 비어 있으면 에이전트 미연결",
+      "datasource": { "type": "prometheus", "uid": "oht-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"oht-backend\", host=~\"$host\"}",
+          "legendFormat": "{{host}} / {{role}} / {{instance}}",
+          "instant": true
+        }
+      ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "textMode": "value_and_name" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] },
+          "mappings": [ { "type": "value", "options": { "0": { "text": "DOWN" }, "1": { "text": "UP" } } } ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "scrape_duration_seconds — /actuator/prometheus 응답에 걸린 시간",
+      "datasource": { "type": "prometheus", "uid": "oht-prometheus" },
+      "gridPos": { "x": 0, "y": 7, "w": 24, "h": 9 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "scrape_duration_seconds{job=\"oht-backend\", host=~\"$host\"}",
+          "legendFormat": "{{host}} / {{role}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "drive": [
+    "SEQ/MOVE_JOB",
+    "MOT/RUN_SAMPLE",
+    "MOT/HALT"
+  ],
+  "hoist": [
+    "TRF/LIFT_ORDER",
+    "TRF/LIFT_SAMPLE"
+  ],
+  "gripper": [
+    "TRF/CLAW"
+  ],
+  "sensor": [
+    "SAF/PROXIMITY",
+    "SAF/BUMP",
+    "TRF/TAG_SCAN"
+  ],
+  "comm": [
+    "COM/UNIT_REPORT",
+    "COM/HOST_ORDER",
+    "COM/LINK_STATE",
+    "COM/LINK_METRIC"
+  ],
+  "control": [
+    "SEQ/PHASE_SHIFT",
+    "MGT/APP_LIFE",
+    "MGT/BUILD_INFO"
+  ]
+}

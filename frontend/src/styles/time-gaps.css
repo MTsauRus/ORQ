@@ -1,0 +1,67 @@
+/* DSH-507 수집 지연 · 시계 편차 표시: 로그 상세 창의 단계별 시각 표. 색 · 글자 크기는 토큰(index.css)을 쓴다.
+   판정은 글자로 쓰고, 기준을 넘은 줄(음수 · 큰 지연)만 경고색으로 알린다 */
+
+.tg-table {
+  white-space: normal;
+}
+
+.tg-table th,
+.tg-table td {
+  vertical-align: top;
+}
+
+.tg-table thead th {
+  white-space: nowrap;
+}
+
+/* 단계 이름 칸(줄 머리) */
+.tg-table tbody th {
+  width: 64px;
+  border-bottom: 1px solid var(--border-2);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tg-table tbody td.mono {
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 앞 단계에서 걸린 시간: 오른쪽 맞춤, 자리 폭이 같은 숫자 */
+.tg-table .tg-num {
+  width: 104px;
+  padding-right: 20px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tg-table td.tg-verdict {
+  color: var(--text-2);
+}
+
+.tg-table td.tg-flag {
+  color: var(--warn);
+  font-weight: 650;
+}
+
+/* 판정이 정상 범위가 아닐 때만 붙는 한 줄 설명 */
+.tg-verdict small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+
+@media (max-width: 760px) {
+  .tg-table .tg-num {
+    width: auto;
+    padding-right: 10px;
+  }
+
+}

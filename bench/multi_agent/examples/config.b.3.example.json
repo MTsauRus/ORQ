@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "namespace": "pilot3",
+  "role": "b",
+  "vehicles": 3,
+  "devicePrefix": "OHT",
+  "targetMode": "lan",
+  "targetHost": "192.168.0.20",
+  "targetPort": 18100,
+  "localDataRoot": "C:/path/to/S15P31A508/data",
+  "agentMemoryLimit": "64m",
+  "diskFreeFloor": "50g",
+  "durationSec": 60,
+  "drainTimeoutSec": 180,
+  "serverB": {
+    "bindIp": "192.168.0.20",
+    "kafkaHostPort": 19392,
+    "clickhouseHostPort": 18423
+  }
+}

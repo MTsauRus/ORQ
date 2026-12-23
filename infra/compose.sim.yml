@@ -1,0 +1,58 @@
+# QA-911 · 시뮬레이터 실행기 overlay. compose.lb.yml 위에만 겹쳐 쓴다(단독 실행 불가).
+#   대시보드(Vite dev) → /sim → 실행기 → data/ohtsim/ohtsim.pyz(원본 그대로) → runs/<runId>/ → 기존 agent
+#
+# 실행 (프로젝트 루트에서):
+#   docker compose --env-file infra/lb/lb.env.example -p oht-lb -f infra/compose.lb.yml -f infra/compose.sim.yml up -d
+#   cd frontend && VITE_API_TARGET=http://127.0.0.1:18000 npm run dev    # 화면의 "시뮬레이터" 탭
+#
+# - 발생기 · 맵은 각자 로컬의 data/ohtsim/ 에 둔다(대외비, git 추적 안 함). 없으면 실행기는 뜨고 health 가 available:false.
+# - 실행기는 숫자(상태 · 줄 수 · 바이트)만 돌려준다. 로그 원문을 읽어 내보내지 않는다.
+# - 포트는 127.0.0.1 에만 연다. LB(제품 진입점)에는 경로를 추가하지 않는다. 개발 · 시연 준비용이다.
+# - 출력은 agent 가 읽는 runs 폴더와 같은 호스트 경로다. 실행마다 새 runs/<runId>/ 를 만든다(offset 재사용 방지).
+# - 실행 기록 · 발생기 표준출력은 state/sim/runs/ 아래에 남는다. `down -v` 로 지워지지 않는다.
+
+services:
+  simulator:
+    image: ${OHT_SIM_PYTHON_IMAGE:-python:3.12-slim}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    command: ["python", "-I", "/app/runner.py"]
+    environment:
+      # 발생기는 --start 를 로컬 시각으로 읽는다. 기록 시각(UTC)과 맞추려고 UTC 로 고정한다.
+      TZ: UTC
+      PYTHONDONTWRITEBYTECODE: "1"
+      OHT_SIM_PORT: "8090"
+      OHT_SIM_PYZ: /opt/ohtsim/ohtsim.pyz
+      OHT_SIM_MAP_DIR: /opt/ohtsim/map
+      OHT_SIM_RUNS: /runs
+      OHT_SIM_STATE: /state
+      # agent 는 OHT_DEVICE_ID 한 대만 읽는다. 장비 ID 를 같게 두고, 대수는 COL-108 전까지 1대.
+      OHT_SIM_DEVICE_PREFIX: ${OHT_SIM_DEVICE_PREFIX:-OHT}
+      OHT_SIM_MAX_VEHICLES: ${OHT_SIM_MAX_VEHICLES:-1}
+    volumes:
+      - ../bench/sim/runner.py:/app/runner.py:ro
+      - type: bind
+        source: ${OHT_SIM_HOME:-../data/ohtsim}
+        target: /opt/ohtsim
+        read_only: true
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/runs
+        target: /runs
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/sim
+        target: /state
+        bind: { create_host_path: true }
+    ports:
+      - "127.0.0.1:${OHT_SIM_HOST_PORT:-18090}:8090"
+    logging:
+      # 요청 줄만 남는다(본문 · 로그 내용 없음).
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/sim/v1/health', timeout=10)"]
+      interval: 10s
+      timeout: 15s
+      retries: 6
+      start_period: 5s
+    restart: unless-stopped

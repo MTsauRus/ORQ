@@ -1,0 +1,38 @@
+{
+  "9001": {
+    "name": "SAMPLE_STOP_SWITCH",
+    "part": "control"
+  },
+  "9002": {
+    "name": "SAMPLE_BUMP",
+    "part": "sensor"
+  },
+  "9003": {
+    "name": "SAMPLE_DRIVE_FAULT",
+    "part": "drive"
+  },
+  "9004": {
+    "name": "SAMPLE_LIFT_FAULT",
+    "part": "hoist"
+  },
+  "9005": {
+    "name": "SAMPLE_HOST_LOST",
+    "part": "comm"
+  },
+  "9006": {
+    "name": "SAMPLE_BUS_LOST",
+    "part": "comm"
+  },
+  "9007": {
+    "name": "SAMPLE_CLAW_TIMEOUT",
+    "part": "gripper"
+  },
+  "9008": {
+    "name": "SAMPLE_LIFT_NOT_READY",
+    "part": "hoist"
+  },
+  "9009": {
+    "name": "SAMPLE_TAG_READ_FAIL",
+    "part": "sensor"
+  }
+}

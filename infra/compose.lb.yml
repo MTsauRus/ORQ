@@ -1,0 +1,259 @@
+# OPS-804 A 단계 · 단일 LB(Nginx 1대) → 기존 통합 backend 1대
+#   정규화 JSONL 파일 → Fluent Bit → LB(Nginx) → Spring ingest → Kafka → 같은 Spring의 배치 컨슈머 → ClickHouse
+#   → 같은 LB 를 거친 조회 API · 정적 화면
+#
+# 실행 (프로젝트 루트에서):
+#   docker compose --env-file infra/lb/lb.env.example -p oht-lb -f infra/compose.lb.yml up -d --build
+#   망 분리 환경은 이미지를 미리 빌드 · 로드한 뒤 OHT_LB_PULL_POLICY=never 와 `up -d --no-build --pull never`.
+#
+# prototype(infra/compose.prototype.yml)과 독립된 프로젝트다. 비교 기준을 보존하려고 overlay 로 겹치지 않는다.
+#   - 상태는 data/scratch/OPS-804/ 아래에 둔다(OPS-809 와 섞지 않음). Kafka · ClickHouse 데이터는
+#     이 프로젝트 전용 named volume(oht-lb_kafka-data · oht-lb_clickhouse-data)을 쓴다(BUF-306).
+#   - 별도 frontend 서비스는 없다. lb 하나가 정적 화면 · 수집 · 조회를 모두 받는다.
+#   - backend 는 호스트 포트를 열지 않는다. 진입점은 lb 하나뿐이다.
+#   - 공개 포트는 기본 127.0.0.1 에만 묶는다. 실제 내부망 IP 는 OHT_LB_BIND_IP 로 직접 지정한다.
+# 숫자는 기능 검증용 출발값이다. 성능 튜닝값 · HA 구성이 아니다(LB 가 꺼지면 수집 입구도 멈춘다).
+# 되돌릴 때 `down -v` 로 데이터 · 버퍼를 지우지 않는다.
+
+name: oht-lb
+
+services:
+  lb:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/frontend/Dockerfile
+      args:
+        # upstream resolve 는 Nginx OSS 1.27.3 이상. 정확한 태그로 고정하고, 확인한 digest 는 env 로 붙인다(tag@sha256:…).
+        NGINX_IMAGE: ${OHT_LB_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      # 공식 entrypoint 템플릿 치환을 OHT_LB_* 로만 제한한다. Nginx $변수가 우연히 치환되지 않게 한다.
+      NGINX_ENVSUBST_FILTER: ^OHT_LB_
+      OHT_LB_INGEST_UPSTREAM: ${OHT_LB_INGEST_UPSTREAM:-backend:8080}
+      OHT_LB_API_UPSTREAM: ${OHT_LB_API_UPSTREAM:-backend:8080}
+      # OPS-817 · upstream 여러 대. 공백 구분 host:port 목록(예 "192.168.0.15:18080 192.168.0.16:18080"). 비우면 위 한 대 그대로.
+      OHT_LB_INGEST_UPSTREAMS: ${OHT_LB_INGEST_UPSTREAMS:-}
+      OHT_LB_API_UPSTREAMS: ${OHT_LB_API_UPSTREAMS:-}
+      OHT_LB_UPSTREAM_MAX_FAILS: ${OHT_LB_UPSTREAM_MAX_FAILS:-1}
+      OHT_LB_UPSTREAM_FAIL_TIMEOUT: ${OHT_LB_UPSTREAM_FAIL_TIMEOUT:-10s}
+      OHT_LB_RESOLVER: ${OHT_LB_RESOLVER:-127.0.0.11}
+      OHT_LB_PROXY_CONNECT_TIMEOUT: ${OHT_LB_PROXY_CONNECT_TIMEOUT:-3s}
+      OHT_LB_PROXY_SEND_TIMEOUT: ${OHT_LB_PROXY_SEND_TIMEOUT:-30s}
+      OHT_LB_PROXY_READ_TIMEOUT: ${OHT_LB_PROXY_READ_TIMEOUT:-30s}
+      OHT_LB_CLIENT_BODY_TIMEOUT: ${OHT_LB_CLIENT_BODY_TIMEOUT:-30s}
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./lb/templates:/etc/nginx/templates:ro
+      # OPS-817 · upstream 블록 렌더링(기동 때 conf.d 에 생성). 공식 entrypoint 가 이름순으로 실행한다.
+      - ./lb/docker-entrypoint.d/25-oht-upstreams.sh:/docker-entrypoint.d/25-oht-upstreams.sh:ro
+      # 본문 · 응답 임시 파일(원문 포함 가능). Nginx master 가 기동 때 client_temp · proxy_temp 를 만든다.
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/lb-cache
+        target: /var/cache/nginx
+        bind: { create_host_path: true }
+    tmpfs:
+      # 렌더링된 default.conf 가 들어가는 곳. 기동마다 템플릿에서 새로 만든다(이전 값이 남지 않음).
+      - /etc/nginx/conf.d
+    ulimits:
+      # nginx.conf 의 worker_rlimit_nofile 과 같은 값.
+      nofile: { soft: 16384, hard: 16384 }
+    ports:
+      - "${OHT_LB_BIND_IP:-127.0.0.1}:${OHT_LB_PORT:-18000}:80"
+    logging:
+      # access log(원문 없는 JSON 한 줄)는 stdout 으로 나간다. 크기 · 개수를 제한해 회전한다.
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    healthcheck:
+      # Nginx 자체 생존만 본다. backend 가 내려가도 LB 는 healthy 로 남는다.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      # 이름만 있으면 된다. backend 가 아직 준비 전이면 LB 는 502 를 돌려주고 agent 가 재전송한다.
+      backend: { condition: service_started }
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:4.3.1
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      CLUSTER_ID: b3BzODA0LWxiLWthZmthMQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://127.0.0.1:${OHT_LB_KAFKA_HOST_PORT:-19192}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # 단일 브로커 · 복제 1. 고가용성이 아니다.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      # BUF-306: 기본은 이 프로젝트 전용 named volume. Windows bind mount 는 쓰기마다 VM ↔ Windows 파일 공유를 왕복해 ACK 가 늦다.
+      # Linux 호스트에서는 OHT_LB_KAFKA_DATA=../data/scratch/OPS-804/state/kafka 로 bind mount 할 수 있다.
+      - ${OHT_LB_KAFKA_DATA:-kafka-data}:/var/lib/kafka/data
+    ports:
+      # 검사 스크립트용 loopback 포트. prototype(19092)과 겹치지 않게 다른 기본값을 쓴다.
+      - "127.0.0.1:${OHT_LB_KAFKA_HOST_PORT:-19192}:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.34.13
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      CLICKHOUSE_DB: oht
+      CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      # 로컬 loopback 전용 개발 기본값. 실제 배포 비밀번호가 아니다(.env 로 덮어쓸 수 있음).
+      CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      # 예외: Docker Desktop(Windows) bind mount 에서는 part rename 이 실패하므로 이 프로젝트 전용 named volume 을 쓴다.
+      # Linux 호스트에서는 OHT_LB_CLICKHOUSE_DATA=../data/scratch/OPS-804/state/clickhouse 로 bind mount 할 수 있다.
+      - ${OHT_LB_CLICKHOUSE_DATA:-clickhouse-data}:/var/lib/clickhouse
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/clickhouse-log
+        target: /var/log/clickhouse-server
+        bind: { create_host_path: true }
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+      # OPS-806 · 내장 Prometheus 출구(:9363, 같은 네트워크의 관측 에이전트만)
+      - ./clickhouse/config.d/prometheus.xml:/etc/clickhouse-server/config.d/zz-oht-prometheus.xml:ro
+    ports:
+      # 검사 스크립트(identity 대조)용 loopback 포트. prototype(18123)과 겹치지 않게 한다.
+      - "127.0.0.1:${OHT_LB_CLICKHOUSE_HOST_PORT:-18223}:8123"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_STORE_CLICKHOUSE_URL: http://clickhouse:8123
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      OHT_INGEST_SOURCE_ROOT: /logs
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m
+      # BUF-303 봉투 결함 격리(기본 켜짐). 끄려면 OHT_PIPELINE_QUARANTINE_ENABLED=false 로 up 한다.
+      # 기본값으로 돌리려면 변수를 지운다(unset). VAR= 처럼 빈 값으로 두면 시작에 실패한다.
+      OHT_PIPELINE_QUARANTINE_ENABLED:
+      OHT_PIPELINE_QUARANTINE_RETENTION:
+      # DSH-516 실시간 위치(기본 켜짐). 이 backend는 all 역할 한 JVM이라 저장 워커와 CPU를 나눠 쓴다 —
+      # 대수가 많은 시험(수백 대 이상 · 처리량 측정)에서는 OHT_LIVE_ENABLED=false 로 up 한다. 근거 docs/decisions/0026
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      # SRV-215: ingest가 oht.live.v1에 복사하고 api가 그것만 읽는다. 되돌리려면 OHT_LIVE_TOPIC=oht.logs.v1 + OHT_LIVE_TAP_ENABLED=false.
+      OHT_LIVE_TOPIC:
+      OHT_LIVE_TAP_ENABLED:
+    volumes:
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/backend
+        target: /var/lib/oht-backend
+        bind: { create_host_path: true }
+    # 호스트 포트 없음. 수집 · 조회는 lb 를 거친다. actuator 는 `docker compose exec backend curl …` 로 내부에서 본다.
+    depends_on:
+      kafka: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: on-failure
+
+  agent:
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      OHT_DEVICE_ID: ${OHT_DEVICE_ID:-OHT-0001}
+      # 차량은 LB 하나로 보낸다. 전송 포맷 · 재시도 정책은 agent/fluent-bit/fluent-bit.conf 그대로다.
+      OHT_INGEST_HOST: lb
+      OHT_INGEST_PORT: "80"
+      OHT_AGENT_LOG_LEVEL: ${OHT_AGENT_LOG_LEVEL:-info}
+      # BUF-301 요청 본문 gzip. LB는 본문 · Content-Encoding을 그대로 넘긴다. 비압축은 OHT_AGENT_COMPRESS= (빈 값).
+      OHT_AGENT_COMPRESS: ${OHT_AGENT_COMPRESS-gzip}
+    volumes:
+      # 발생기 출력 루트. 실행마다 runs/<고유실행명>/ 폴더를 새로 만든다.
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/runs
+        target: /logs
+        read_only: true
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/agent-db
+        target: /fluent-bit/db
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS804_SCRATCH:-../data/scratch/OPS-804}/state/agent-buffer
+        target: /fluent-bit/buffer
+        bind: { create_host_path: true }
+      - ../agent/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    ports:
+      - "127.0.0.1:${OHT_LB_AGENT_HOST_PORT:-12120}:2020"
+    depends_on:
+      lb: { condition: service_healthy }
+      backend: { condition: service_healthy }
+    # OPS-806 · 관측 에이전트 compose 의 서비스 이름도 agent 라 이름이 겹친다. 관측 대상은 이 별칭으로 긁는다.
+    networks:
+      default:
+        aliases: [oht-fluentbit]
+    restart: unless-stopped
+
+  lb-metrics:
+    # OPS-806 · LB 접근 로그(syslog UDP, lb 의 localhost:5140) → route · 상태코드 지표(:9464). lb 의 네트워크 이름공간을 같이 써서
+    # 관측 에이전트는 lb:9464 로 긁는다. lb 를 다시 만들면 이 컨테이너도 다시 띄워야 한다(이름공간이 바뀜).
+    image: fluent/fluent-bit:5.2.0
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    network_mode: "service:lb"
+    volumes:
+      - ./lb/metrics:/fluent-bit/etc:ro
+    depends_on:
+      lb: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+  kafka-exporter:
+    # OPS-806 · Kafka 를 store 와 따로 본다(store 가 죽어도 lag · offset · ISR 이 보이게). :9308, 호스트에 열지 않음.
+    # 토픽 offset 증가율 = 기록 줄/초(LogPublisher 가 레코드 1건 = 메시지 1건으로 보낸다).
+    image: ${OHT_OBS_KAFKA_EXPORTER_IMAGE:-danielqsj/kafka-exporter:v1.9.0}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    command:
+      - --kafka.server=kafka:9092
+      - --kafka.version=3.8.0
+      - '--topic.filter=^oht\..*'
+      - '--group.filter=^oht-.*'
+    depends_on:
+      kafka: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  clickhouse-data:

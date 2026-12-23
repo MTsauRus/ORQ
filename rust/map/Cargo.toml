@@ -1,0 +1,19 @@
+[package]
+name = "oht-map"
+version = "0.1.0"
+edition = "2021"
+description = "DSH-517 rail map: GET /api/v1/map, the same contract and RailMap JSON as the Spring map package (smat2022@2)"
+publish = false
+
+[dependencies]
+oht-core = { path = "../core" }
+axum = { workspace = true }
+tokio = { workspace = true }
+zip = { version = "2", default-features = false }
+quick-xml = "0.37"
+flate2 = "1"
+sha2 = "0.10"
+ryu = "1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

@@ -1,0 +1,36 @@
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "imports": {
+    "#schema/*": "./src/schema/*"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "test:map": "node scripts/check-map-contract.ts && node scripts/check-map-graph.ts && node scripts/check-map-2d.ts && node scripts/check-map-draw-batch.ts && node scripts/check-map-position.ts && node scripts/check-map-source.ts && node scripts/check-map-live.ts && node scripts/check-map-live-motion.ts && node scripts/check-map-cache.ts && node scripts/check-map-live-feed.ts && node scripts/check-map-live-session.ts && node scripts/check-map-vehicle-detail.ts && node scripts/check-motion-counts.ts && node scripts/check-map-live-sse.ts && node scripts/check-map-live-poll.ts && node scripts/check-map-live-fallback.ts && node scripts/check-map-3d.ts && node scripts/check-oht-model.ts && node scripts/check-live-display-delay.ts && node scripts/check-tour-map3d.ts && node scripts/check-tour-transfer.ts && node scripts/check-tour-placer.ts && node scripts/check-tour-alerts.ts && node scripts/check-tour-search.ts && node scripts/check-tour-ride.ts && node scripts/check-tour-list.ts && node scripts/check-tour-fab.ts && node scripts/check-tour-beacon.ts && node scripts/check-tour-quality.ts",
+    "test:devices": "node scripts/check-devices.ts && node scripts/check-device-id.ts && node scripts/check-part-status.ts",
+    "test:logs": "node scripts/check-log-filters.ts && node scripts/check-time-gaps.ts",
+    "test:http": "node scripts/check-http-client.ts",
+    "test:offline": "node scripts/check-offline.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@types/three": "0.186.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "oxlint": "^1.81.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}

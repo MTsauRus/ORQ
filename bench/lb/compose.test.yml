@@ -1,0 +1,56 @@
+# OPS-804: actual Nginx config/template, synthetic peers only. Never uses production state.
+name: oht-lb-test
+services:
+  lb:
+    image: ${OHT_LB_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    environment:
+      NGINX_ENVSUBST_FILTER: ^OHT_LB_
+      OHT_LB_RESOLVER: 127.0.0.11
+      OHT_LB_INGEST_UPSTREAM: ingest-probe:8080
+      OHT_LB_API_UPSTREAM: api:8080
+      OHT_LB_CLIENT_BODY_TIMEOUT: 5s
+      OHT_LB_PROXY_CONNECT_TIMEOUT: 2s
+      OHT_LB_PROXY_SEND_TIMEOUT: 2s
+      OHT_LB_PROXY_READ_TIMEOUT: 2s
+    volumes:
+      - ../../infra/lb/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../infra/lb/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../../data/scratch/OPS-804/test/nginx-cache:/var/cache/nginx
+    ports:
+      - "127.0.0.1:18001:80"
+    ulimits:
+      nofile: {soft: 16384, hard: 16384}
+    depends_on:
+      - ingest-1
+      - ingest-2
+      - api
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+  ingest-1:
+    image: ${OHT_LB_PROBE_IMAGE:-python:3.13-alpine}
+    command: ["python", "/test/mock_upstream.py", "--id", "ingest-1"]
+    volumes:
+      - ./mock_upstream.py:/test/mock_upstream.py:ro
+    ports:
+      - "127.0.0.1:18011:8080"
+    networks:
+      default:
+        aliases: [ingest-probe]
+  ingest-2:
+    image: ${OHT_LB_PROBE_IMAGE:-python:3.13-alpine}
+    command: ["python", "/test/mock_upstream.py", "--id", "ingest-2"]
+    volumes:
+      - ./mock_upstream.py:/test/mock_upstream.py:ro
+    ports:
+      - "127.0.0.1:18012:8080"
+    networks:
+      default:
+        aliases: [ingest-probe]
+  api:
+    image: ${OHT_LB_PROBE_IMAGE:-python:3.13-alpine}
+    command: ["python", "/test/mock_upstream.py", "--id", "api"]
+    volumes:
+      - ./mock_upstream.py:/test/mock_upstream.py:ro
+    ports:
+      - "127.0.0.1:18013:8080"

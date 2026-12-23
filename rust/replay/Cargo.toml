@@ -1,0 +1,18 @@
+[package]
+name = "oht-replay"
+version = "0.1.0"
+edition = "2021"
+description = "DSH-517 quarantine replay job: oht.logs.quarantine.v1 -> oht.logs.v1 (same contract as the Spring quarantine-replay profile)"
+publish = false
+
+[lib]
+name = "oht_replay"
+path = "src/lib.rs"
+
+[[bin]]
+name = "oht-replay"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { workspace = true }
+rdkafka = { workspace = true }

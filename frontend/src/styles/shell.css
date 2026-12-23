@@ -1,0 +1,574 @@
+/* DSH-513 공통 골격(레이아웃 시안): 사이드바 · 위쪽 막대 · 본문 · 제목줄 · 푸터 */
+
+.app {
+  min-height: 100vh;
+  /* 사이드바 접기 · 펼치기: 폭 · 본문 여백은 같은 시간 · 곡선으로 움직이고, 안의 글자 · 아이콘은 제자리에서 흐려졌다 나타난다 */
+  --sidebar-ease: 0.22s cubic-bezier(0.2, 0, 0, 1);
+  --sidebar-fade: 0.16s ease;
+}
+
+/* ── 사이드바 ──────────────────────────────────────── */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-w);
+  padding: 0 10px 12px;
+  /* 폭이 줄어드는 동안 글자가 사이드바 밖으로 나가지 않게 */
+  overflow: hidden;
+  background: var(--sidebar);
+  color: var(--sidebar-text);
+  transition: width var(--sidebar-ease);
+}
+
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  height: var(--topbar-h);
+  margin: 14px 0 14px;
+  padding: 0 6px;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* DSH-515 로고(이미지). 펼치면 가로 로고(.brand-name), 접거나 좁은 화면이면 범고래(.brand-mark).
+   범고래만 있는 그림을 가로 로고의 범고래 자리에 겹쳐 두고 둘을 교차해 흐리게 바꾼다 — 범고래는 그대로, 글자만 사라지고 나타난다 */
+.brand-name,
+.brand-mark {
+  display: block;
+  flex-shrink: 0;
+  height: 34px;
+  width: auto;
+  max-width: none;
+  transition: opacity var(--sidebar-fade);
+}
+
+.brand-mark {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  translate: 0 -50%;
+  opacity: 0;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 10px;
+  min-height: 43px;
+  padding: 0 13px;
+  border-radius: 8px;
+  color: var(--sidebar-text);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 펼친 메뉴는 시안처럼 글자만, 접으면 아이콘만. 아이콘은 접힌 폭의 가운데(왼쪽 13px)에 고정해 두고 글자와 교차해 흐리게 바꾼다 */
+.nav-item svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  translate: 0 -50%;
+  opacity: 0;
+  transition: opacity var(--sidebar-fade);
+}
+
+.nav-item span {
+  transition: opacity var(--sidebar-fade);
+}
+
+.nav-item:hover {
+  background: #ffffff0f;
+}
+
+.nav-item.active {
+  background: var(--grad-accent);
+  color: #fff;
+  font-weight: 650;
+}
+
+/* 데이터가 아직 없는 화면 · 개발용 표시(DSH-513) */
+.nav-tag {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ffffff14;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sidebar-muted);
+}
+
+.nav-item.active .nav-tag {
+  background: #ffffff2e;
+  color: #fff;
+}
+
+.nav-caption {
+  position: relative;
+  margin: 20px 12px 8px;
+  font-size: 13px;
+  color: var(--sidebar-muted);
+  white-space: nowrap;
+  transition: color var(--sidebar-fade);
+}
+
+/* 접으면 제목 글자 대신 구분선 — 같은 자리 · 같은 높이라 아래 메뉴가 위아래로 움직이지 않는다 */
+.nav-caption::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  right: -12px;
+  border-top: 1px solid #ffffff14;
+  opacity: 0;
+  transition: opacity var(--sidebar-fade);
+}
+
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.system-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  /* 왼쪽 19px: 점(6px)이 접힌 폭(44px)의 가운데 — 접고 펼 때 점이 움직이지 않는다 */
+  padding: 8px 12px 8px 19px;
+  font-size: 14px;
+  color: var(--sidebar-muted);
+  white-space: nowrap;
+}
+
+.system-status-text {
+  transition: opacity var(--sidebar-fade);
+}
+
+.system-status .dot {
+  margin-top: 5px;
+}
+
+.system-status small {
+  display: block;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+/* 왼쪽 4px: 버튼(36px)이 접힌 폭(44px)의 가운데 — 접어도 자리는 그대로, 화살표만 돈다 */
+.collapse-button {
+  align-self: flex-start;
+  width: 36px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 6px;
+  color: var(--sidebar-text);
+  transition: transform var(--sidebar-ease);
+}
+
+.collapse-button:hover {
+  background: #ffffff12;
+}
+
+.app.collapsed .sidebar {
+  width: var(--sidebar-w-collapsed);
+}
+
+/* 접힘: 자리 · 크기는 그대로 두고 보이는 것만 바꾼다(위치가 튀지 않게) */
+.app.collapsed .brand-name,
+.app.collapsed .nav-item span,
+.app.collapsed .system-status-text {
+  opacity: 0;
+}
+
+.app.collapsed .brand-mark,
+.app.collapsed .nav-item svg,
+.app.collapsed .nav-caption::before {
+  opacity: 1;
+}
+
+.app.collapsed .nav-caption {
+  color: transparent;
+}
+
+.app.collapsed .collapse-button {
+  transform: rotate(180deg);
+}
+
+/* 움직임 줄이기 설정이면 접기 · 펼치기를 바로 바꾼다 */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .main-shell,
+  .brand-name,
+  .brand-mark,
+  .nav-item svg,
+  .nav-item span,
+  .nav-caption,
+  .nav-caption::before,
+  .system-status-text,
+  .collapse-button {
+    transition: none;
+  }
+}
+
+/* ── 본문 ──────────────────────────────────────────── */
+.main-shell {
+  min-width: 0;
+  margin-left: var(--sidebar-w);
+  transition: margin-left var(--sidebar-ease);
+}
+
+.app.collapsed .main-shell {
+  margin-left: var(--sidebar-w-collapsed);
+}
+
+/* 왼쪽 현황 · 오른쪽 개발 서버 표시 · 알림 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--topbar-h);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* 상단 현황(모든 화면): 한 줄 칩 — 점 · 라벨 · 숫자 · 단위를 같은 높이에. 얇은 세로선으로만 나눈다(프로토타입과 같은 형태).
+   차량 4칸은 DSH-505 전이라 '—'만, 이유는 묶음 끝 '준비 중' 표시와 툴팁에 한 번. 로그 수집량은 최근 1시간 실제 값 */
+/* 칸은 왼쪽부터(DSH-524: 전체 차량 | INFO · WARN · ERROR 최근 1시간), 사이드바와 조금 떨어지게 왼쪽 여백 */
+.top-stats {
+  display: flex;
+  flex: 1 1 auto;
+  padding-left: 16px;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  will-change: scroll-position;
+  scrollbar-width: none;
+}
+
+.top-stat-group {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+
+.top-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 4px 16px;
+  white-space: nowrap;
+}
+
+.top-stat-group .top-stat:first-child {
+  padding-left: 0;
+}
+
+.top-stat + .top-stat,
+.top-stats > .top-stat {
+  border-left: 1px solid var(--border);
+}
+
+.top-stat .dot {
+  align-self: center;
+}
+
+.top-stat-label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.top-stat strong {
+  min-width: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.2px;
+  color: var(--text);
+}
+
+.top-stat small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.top-stat.pending strong {
+  font-weight: 500;
+  color: #b7c0cd;
+}
+
+.top-stat-tag {
+  margin: 0 16px 0 2px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 묶음 사이 구분선(전체 차량 | 레벨별 건수) */
+.top-stat-group + .top-stat-group {
+  margin-left: 16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.top-stat-unit {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.top-stat-group.health.error .top-stat-unit {
+  color: var(--danger);
+}
+
+/* 관제 상태 4칸(이상 · 주행 · 구간 대기 · 무수신): 칸 사이를 더 넓게 — 숫자가 옆 칸 라벨에 붙어 읽히지 않게 */
+.top-stat-group.health .top-stat {
+  gap: 11px;
+  padding: 4px 24px;
+}
+
+/* 전체 차량 | 이상 사이도 관제 상태 칸 사이와 같은 간격(구분선 하나 + 양쪽 칸 여백) */
+.top-stat-group:first-child .top-stat {
+  padding-right: 24px;
+}
+
+.top-stat-group + .top-stat-group.health {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+@media (max-width: 1150px) {
+  .top-stat {
+    padding: 4px 12px;
+  }
+
+  .top-stat-group.health .top-stat {
+    padding: 4px 18px;
+  }
+
+  .top-stat-group:first-child .top-stat {
+    padding-right: 18px;
+  }
+
+  .top-stat-tag {
+    margin-right: 12px;
+  }
+}
+
+.icon-button {
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+main {
+  padding: 22px 24px 0;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.page-header h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+}
+
+.crumb {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.crumb:hover {
+  text-decoration: underline;
+}
+
+.crumb-sep,
+.crumb-current {
+  color: var(--text-2);
+  font-weight: 650;
+}
+
+.page-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 위쪽 막대 없이 본문이 창 전체(실시간 관제, 2026-11-17) */
+.app.bare main {
+  padding: 0;
+}
+
+/* 창 높이에 딱 맞춰 페이지 세로 스크롤이 생기지 않게 */
+.app.bare {
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* ── 반응형 ────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .sidebar {
+    width: var(--sidebar-w-collapsed);
+  }
+
+  /* 좁은 화면은 늘 접힌 모양(접힘과 같은 규칙) */
+  .brand-name,
+  .nav-item span,
+  .system-status-text {
+    opacity: 0;
+  }
+
+  .brand-mark,
+  .nav-item svg,
+  .nav-caption::before {
+    opacity: 1;
+  }
+
+  .nav-caption {
+    color: transparent;
+  }
+
+  .collapse-button {
+    display: none;
+  }
+
+  .main-shell,
+  .app.collapsed .main-shell {
+    margin-left: var(--sidebar-w-collapsed);
+  }
+
+  main {
+    padding: 18px 16px 0;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .top-stat {
+    gap: 8px;
+    padding: 4px 9px;
+  }
+
+  .top-stat-group.health .top-stat {
+    gap: 8px;
+    padding: 4px 12px;
+  }
+
+  .top-stat-group + .top-stat-group.health {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .top-stat-group:first-child .top-stat {
+    padding-right: 12px;
+  }
+
+  .top-stat-label {
+    font-size: 13px;
+  }
+
+  .top-stat strong {
+    font-size: 16px;
+  }
+
+  .top-stat-tag {
+    display: none;
+  }
+
+  .page-header h1 {
+    font-size: 22px;
+  }
+}
+
+/* 휴대폰 폭: 현황은 위쪽 막대 아래 줄로 내려 가로로 넘긴다 */
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    row-gap: 6px;
+  }
+
+  .top-stats {
+    order: 3;
+    flex-basis: 100%;
+    height: 36px;
+    padding-left: 0;
+  }
+}
+
+/* 사이드바 없음(DSH-531 사용자 요청 2026-11-16 — 실시간 관제 하나만): 본문이 왼쪽 끝부터. 위 반응형 규칙보다 뒤에 둬 이긴다 */
+.app.no-sidebar .main-shell,
+.app.no-sidebar.collapsed .main-shell {
+  margin-left: 0;
+}
+
+/* 상단 바 칸 = 버튼(누르면 그 상태로 거른 전체 관제) */
+button.top-stat {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.top-stat:hover {
+  background: var(--surface-2);
+}
+
+button.top-stat:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

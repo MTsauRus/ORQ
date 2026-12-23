@@ -1,0 +1,150 @@
+{
+  "SEQ/PHASE_SHIFT": [
+    "seq",
+    "from",
+    "to"
+  ],
+  "SEQ/LOCATE": [
+    "phase",
+    "node",
+    "result"
+  ],
+  "SEQ/MOVE_JOB": [
+    "phase"
+  ],
+  "SEQ/PUT_JOB": [
+    "phase",
+    "result"
+  ],
+  "SEQ/TAKE_JOB": [
+    "phase",
+    "result"
+  ],
+  "TRF/LIFT_ORDER": [
+    "kind",
+    "port_id",
+    "node"
+  ],
+  "TRF/LIFT_SAMPLE": [
+    "tag",
+    "lift_pos",
+    "shift_pos"
+  ],
+  "TRF/CLAW": [
+    "item",
+    "from",
+    "to"
+  ],
+  "TRF/TAG_SCAN": [
+    "result",
+    "carrier_id"
+  ],
+  "MOT/MOVE_ORDER": [
+    "src_point",
+    "dst_point",
+    "result"
+  ],
+  "MOT/ROUTE_PLAN": [
+    "src_point",
+    "dst_point"
+  ],
+  "MOT/GATE_CHECK": [
+    "gate",
+    "by",
+    "node",
+    "edge_id"
+  ],
+  "MOT/REACHED": [
+    "node"
+  ],
+  "MOT/HALT": [
+    "phase",
+    "node"
+  ],
+  "MOT/RUN_SAMPLE": [
+    "seq",
+    "latch"
+  ],
+  "MOT/NUDGE": [
+    "axis",
+    "kind",
+    "result"
+  ],
+  "MOT/MOTOR_POWER": [
+    "axis",
+    "state"
+  ],
+  "MOT/CLAMP": [
+    "axis",
+    "state"
+  ],
+  "MOT/AXIS_HALT": [
+    "axis"
+  ],
+  "MOT/TUNE": [
+    "axis",
+    "target",
+    "result"
+  ],
+  "POS/TAG_READ": [
+    "target",
+    "action"
+  ],
+  "POS/TAG_ADJUST": [
+    "result",
+    "leftover"
+  ],
+  "POS/OFFSET_CALC": [
+    "aim_shift"
+  ],
+  "POS/COORD": [
+    "now_pos"
+  ],
+  "SAF/PROXIMITY": [
+    "from",
+    "to"
+  ],
+  "SAF/BUMP": [
+    "state"
+  ],
+  "ALM/ALARM": [
+    "state",
+    "code",
+    "name"
+  ],
+  "ALM/DRIVER_FAULT": [
+    "state",
+    "axis",
+    "code"
+  ],
+  "HTH/VITALS": [
+    "core_heat"
+  ],
+  "COM/UNIT_REPORT": [
+    "state",
+    "at_point",
+    "goal_point"
+  ],
+  "COM/HOST_ORDER": [
+    "cmd"
+  ],
+  "COM/LINK_STATE": [
+    "state"
+  ],
+  "COM/LINK_METRIC": [
+    "impaired"
+  ],
+  "MGT/APP_LIFE": [
+    "phase"
+  ],
+  "MGT/BUILD_INFO": [
+    "build_tag"
+  ],
+  "DEV/LOOP_STATS": [
+    "spent_ms"
+  ],
+  "DEV/CALL": [
+    "api",
+    "result"
+  ]
+}

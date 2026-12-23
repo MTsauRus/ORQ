@@ -1,0 +1,8 @@
+# Benchmark-only image reuse. The first compose file remains infra/compose.lb.yml.
+services:
+  lb:
+    image: oht-lb-scale-lb:latest
+  backend:
+    image: oht-srv208-backend:local
+    environment:
+      SPRING_PROFILES_ACTIVE: all

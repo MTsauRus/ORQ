@@ -1,0 +1,19 @@
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,clickhouse
+
+---
+# store,api와 api,store 모두 같은 readiness 의존성을 유지한다.
+spring:
+  config:
+    activate:
+      on-profile: store
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,pipeline,clickhouse

@@ -1,0 +1,16 @@
+# 실제 로그 스키마(저장소 밖, 기본 data/schema)로 LB 구성을 띄울 때 덧붙이는 파일. LB 구성은 화면을 lb 서비스가 빌드한다.
+#   docker compose --env-file infra/lb/lb.env.example -p oht-lb -f infra/compose.lb.yml -f infra/compose.schema.lb.yml up -d --build
+services:
+  backend:
+    environment:
+      OHT_SCHEMA_DIR: /schema
+    volumes:
+      - ${OHT_SCHEMA_DIR:-../data/schema}:/schema:ro
+  lb:
+    build:
+      additional_contexts:
+        schema: ${OHT_SCHEMA_DIR:-../data/schema}
+      # 화면 이미지 캐시를 샘플과 나누고(infra/frontend/Dockerfile), 스키마 파일이 바뀌어도 옛 화면이 남지 않게 매번 새로 빌드한다.
+      args:
+        OHT_SCHEMA: real
+      no_cache: true

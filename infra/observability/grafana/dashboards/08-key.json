@@ -1,0 +1,1758 @@
+{
+  "uid": "oht-key",
+  "title": "08 핵심 지표 10 (실험 비교)",
+  "description": "실험 구간의 평균 · 상한 10개. 구현(Spring · Rust) · 설정이 달라도 같은 식으로 비교한다. bench/obs/key_metrics.py 가 같은 값을 기록한다.",
+  "tags": [
+    "ops-806",
+    "key-metrics"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "노트북(host)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "query": {
+          "query": "label_values(up, host)",
+          "refId": "host"
+        },
+        "definition": "label_values(up, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "시험 실행 시작·종료",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "enable": true,
+        "iconColor": "blue",
+        "hide": false,
+        "expr": "changes(max(oht_sim_running{host=~\"$host\"})[1m:15s]) > 0",
+        "step": "30s",
+        "titleFormat": "시험 실행 상태 변화",
+        "textFormat": "발생기 실행 상태가 바뀌었다(oht_sim_running)."
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "01 한눈에 보기",
+      "url": "/d/oht-overview?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "02 수집 · 발생기 · Fluent Bit",
+      "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "03 입구 · 수신 · 조회 (LB · ingest · API)",
+      "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "04 큐 · 저장 (Kafka · store)",
+      "url": "/d/oht-queue-store?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "05 DB (ClickHouse)",
+      "url": "/d/oht-clickhouse?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "06 자원 (노트북 · 컨테이너 · JVM)",
+      "url": "/d/oht-resources?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "07 관측 경로",
+      "url": "/d/oht-obs-path?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "08 핵심 지표 10 (실험 비교)",
+      "url": "/d/oht-key?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "실시간 파이프라인",
+      "url": "/public/oht-pipeline/index.html",
+      "targetBlank": true,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "**시간 범위를 실험 구간으로 맞춘다**(파란 실행 표시 사이를 드래그하거나 위 시간 선택). 각 칸의 두 값은 그 구간 전체의 **평균**과 **상한(최대)** 이다(15초 표본). 유실은 구간 **합계**다. 워밍업을 빼려면 시작을 조금 늦춘다. `bench/obs/key_metrics.py record` 가 같은 식으로 실험마다 기록하고 `compare` 로 실험끼리 나란히 놓는다. 모두 워커 바깥(LB · Kafka · ClickHouse · cAdvisor · Fluent Bit)에서 재므로 Spring · Rust 를 같은 기준으로 비교한다. 7 · 8 · 9번은 자원 수집이 켜진 PC 에서만 나온다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      }
+    },
+    {
+      "type": "row",
+      "title": "빠른가",
+      "collapsed": false,
+      "panels": [],
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "1. 저장 처리량 (행/초)",
+      "description": "**무엇**: ClickHouse 에 실제로 들어간 행/초. 실험의 대표 숫자.\n\n**비교**: 클수록 좋다 · 구간 저장(DB)\n\n**주의**: ClickHouse 시스템 로그 테이블 INSERT 도 포함돼 실제보다 약간 크다(유휴 때 0 이 아님). 발표 최종값은 count() ÷ 실행 시간으로 확인한다.\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[1m])))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[1m])))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "2. 수신 처리량 (건/초)",
+      "description": "**무엇**: Kafka 에 기록된 건/초(ingest 가 받아 발행한 양). 1번과 따로 봐야 병목이 ingest 인지 store 인지 갈린다.\n\n**비교**: 클수록 좋다 · 구간 수신(Kafka)\n\n**주의**: 재전송 중복을 포함한 물리 건수다.\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(rate(kafka_topic_partition_current_offset{host=~\"$host\",topic=\"oht.logs.v1\"}[1m])))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(rate(kafka_topic_partition_current_offset{host=~\"$host\",topic=\"oht.logs.v1\"}[1m])))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "3. 수집 응답 p95 (초)",
+      "description": "**무엇**: LB 에서 잰 수집 요청 처리 시간의 95백분위. 에이전트가 실제로 기다리는 시간.\n\n**비교**: 작을수록 좋다 · 구간 수신(LB)\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[1m]))))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[1m]))))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "버티는가",
+      "collapsed": false,
+      "panels": [],
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "4. 수집 거절 · 오류율 (%)",
+      "description": "**무엇**: 수집 요청 중 429 · 5xx(503 바쁨 거절 포함) 비율. 처리량을 거절로 얻은 게 아닌지 본다.\n\n**비교**: 작을수록 좋다 · 구간 수신(LB)\n\n**주의**: 거절된 묶음은 Fluent Bit 이 재시도하므로 곧 유실은 아니다(유실은 10번).\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time(((sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"429|5..\"}[1m])) or vector(0)) / clamp_min(sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[1m])), 1e-9) * 100)[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time(((sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"429|5..\"}[1m])) or vector(0)) / clamp_min(sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[1m])), 1e-9) * 100)[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "5. 재시도 중인 장비 비율 (%)",
+      "description": "**무엇**: 최근 1분 안에 재시도한 장비(출력) 비율. 서버가 못 받은 부담이 장비 쪽에 얼마나 남는지.\n\n**비교**: 작을수록 좋다 · 구간 수집(Fluent Bit)\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time(((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[1m]) > 0) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100)[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time(((count(increase(fluentbit_output_retries_total{host=~\"$host\"}[1m]) > 0) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100)[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "6. Kafka 밀림 (lag) (건)",
+      "description": "**무엇**: store 소비자 그룹이 아직 처리하지 않은 건수. 0 근처에 머물러야 store 가 수신 속도를 따라간다.\n\n**비교**: 작을수록 좋다 · 구간 큐(Kafka)\n\n**주의**: Spring · Rust store 모두 그룹 oht-store-v1 을 쓴다.\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(kafka_consumergroup_lag_sum{host=~\"$host\",consumergroup=\"oht-store-v1\",topic=\"oht.logs.v1\"}))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(kafka_consumergroup_lag_sum{host=~\"$host\",consumergroup=\"oht-store-v1\",topic=\"oht.logs.v1\"}))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "싼가",
+      "collapsed": false,
+      "panels": [],
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "7. 앱 CPU (ingest + store) (코어)",
+      "description": "**무엇**: ingest · store 컨테이너 CPU 합(1.0 = 코어 하나).\n\n**비교**: 작을수록 좋다 · 구간 자원(cAdvisor)\n\n**주의**: 자원 수집(cAdvisor · container-info)이 켜진 PC 에서만 나온다. 꺼져 있으면 7 · 8 · 9번이 비어 있다.\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[1m]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[1m]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "8. 앱 메모리 (ingest + store) (MiB)",
+      "description": "**무엇**: ingest · store 컨테이너 작업 메모리 합(캐시 제외). JVM 힙 예약까지 포함한 실제 점유.\n\n**비교**: 작을수록 좋다 · 구간 자원(cAdvisor)\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(container_memory_working_set_bytes{host=~\"$host\"} * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(container_memory_working_set_bytes{host=~\"$host\"} * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "9. 코어당 처리량 (행/초/코어)",
+      "description": "**무엇**: 1번 ÷ 7번. 하드웨어 차이를 걷어낸 효율. 구현 비교에서 가장 잘 보이는 숫자.\n\n**비교**: 클수록 좋다 · 구간 종합\n\n**주의**: 7번과 같이 자원 수집이 필요하다.\n\n**값**: 시간 범위 전체의 평균 · 상한(최대).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "avg_over_time((sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[1m])) / clamp_min(sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[1m]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}), 0.01))[$__range:15s])",
+          "legendFormat": "평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max_over_time((sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[1m])) / clamp_min(sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[1m]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}), 0.01))[$__range:15s])",
+          "legendFormat": "상한",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "맞는가",
+      "collapsed": false,
+      "panels": [],
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**10. 유실 확정 (레코드) (건)** — **무엇**: 실험 구간에 Fluent Bit 이 버린 레코드 합계(재시도 포기 포함). 0 이어야 1~9번을 인정한다.\n\n**비교**: 작을수록 좋다 · 구간 수집(Fluent Bit)\n\n**주의**: 중복 · 줄 단위 일치는 Prometheus 로 알 수 없다. 최종 판정은 QA-915 verify.\n\n**값**: 시간 범위 전체 합계.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(increase(fluentbit_output_dropped_records_total{host=~\"$host\"}[$__range]))",
+          "legendFormat": "10. 유실 확정 (레코드) (건)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "type": "text",
+      "title": "최종 판정",
+      "options": {
+        "mode": "markdown",
+        "content": "유실 0 은 필요조건이다. **중복 · 줄 단위 일치**는 Prometheus 로 알 수 없으므로 QA-915 `verify`(발생 줄 ↔ DB 행 대조) 리포트로 확정한다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 8,
+        "y": 22,
+        "w": 16,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "추세 (위 값이 어디서 나왔는지)",
+      "collapsed": false,
+      "panels": [],
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "1. 저장 처리량 (행/초)",
+      "description": "**무엇**: ClickHouse 에 실제로 들어간 행/초. 실험의 대표 숫자.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "저장 처리량",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "2. 수신 처리량 (건/초)",
+      "description": "**무엇**: Kafka 에 기록된 건/초(ingest 가 받아 발행한 양). 1번과 따로 봐야 병목이 ingest 인지 store 인지 갈린다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(kafka_topic_partition_current_offset{host=~\"$host\",topic=\"oht.logs.v1\"}[$__rate_interval]))",
+          "legendFormat": "수신 처리량",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 8,
+        "y": 28,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "3. 수집 응답 p95 (초)",
+      "description": "**무엇**: LB 에서 잰 수집 요청 처리 시간의 95백분위. 에이전트가 실제로 기다리는 시간.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[$__rate_interval])))",
+          "legendFormat": "수집 응답 p95",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 16,
+        "y": 28,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "4. 수집 거절 · 오류율 (%)",
+      "description": "**무엇**: 수집 요청 중 429 · 5xx(503 바쁨 거절 포함) 비율. 처리량을 거절로 얻은 게 아닌지 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"429|5..\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[$__rate_interval])), 1e-9) * 100",
+          "legendFormat": "수집 거절 · 오류율",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "5. 재시도 중인 장비 비율 (%)",
+      "description": "**무엇**: 최근 1분 안에 재시도한 장비(출력) 비율. 서버가 못 받은 부담이 장비 쪽에 얼마나 남는지.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(count(increase(fluentbit_output_retries_total{host=~\"$host\"}[$__rate_interval]) > 0) or vector(0)) / clamp_min(count(fluentbit_output_retries_total{host=~\"$host\"}), 1) * 100",
+          "legendFormat": "재시도 중인 장비 비율",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 8,
+        "y": 35,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "6. Kafka 밀림 (lag) (건)",
+      "description": "**무엇**: store 소비자 그룹이 아직 처리하지 않은 건수. 0 근처에 머물러야 store 가 수신 속도를 따라간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(kafka_consumergroup_lag_sum{host=~\"$host\",consumergroup=\"oht-store-v1\",topic=\"oht.logs.v1\"})",
+          "legendFormat": "Kafka 밀림 (lag)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 16,
+        "y": 35,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "7. 앱 CPU (ingest + store) (코어)",
+      "description": "**무엇**: ingest · store 컨테이너 CPU 합(1.0 = 코어 하나).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[$__rate_interval]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"})",
+          "legendFormat": "앱 CPU (ingest + store)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "8. 앱 메모리 (ingest + store) (MiB)",
+      "description": "**무엇**: ingest · store 컨테이너 작업 메모리 합(캐시 제외). JVM 힙 예약까지 포함한 실제 점유.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(container_memory_working_set_bytes{host=~\"$host\"} * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"})",
+          "legendFormat": "앱 메모리 (ingest + store)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 8,
+        "y": 42,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "9. 코어당 처리량 (행/초/코어)",
+      "description": "**무엇**: 1번 ÷ 7번. 하드웨어 차이를 걷어낸 효율. 구현 비교에서 가장 잘 보이는 숫자.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(ClickHouseProfileEvents_InsertedRows{host=~\"$host\"}[$__rate_interval])) / clamp_min(sum(rate(container_cpu_usage_seconds_total{host=~\"$host\"}[$__rate_interval]) * on (host, id) group_left (compose_service) oht_container_info{host=~\"$host\",compose_service=~\"ingest.*|store.*|backend.*\"}), 0.01)",
+          "legendFormat": "코어당 처리량",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 26,
+      "gridPos": {
+        "x": 16,
+        "y": 42,
+        "w": 8,
+        "h": 7
+      }
+    }
+  ]
+}

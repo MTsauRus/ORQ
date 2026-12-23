@@ -1,0 +1,287 @@
+{
+  "_comment": "DSH-514 맵 API 계약 예시. 값은 테스트용으로 지어낸 맵(TestXlsx.sample)이다. MapControllerTest가 source를 뺀 나머지를 실제 응답과 비교하고, frontend/scripts/check-map-contract.ts가 프론트 검증기로 읽는다.",
+  "schemaVersion": 1,
+  "unit": "mm",
+  "source": {
+    "format": "smat2022",
+    "converter": "smat2022@2",
+    "fileName": "site-map.xlsx",
+    "fileBytes": 4096,
+    "modifiedAt": "2029-12-31T12:00:00Z",
+    "sha256": "0123456789abcdef",
+    "loadedAt": "2030-01-01T00:00:00Z"
+  },
+  "bounds": {
+    "minX": 0.0,
+    "minY": -1000.0,
+    "maxX": 3000.0,
+    "maxY": 4000.0
+  },
+  "idRules": {
+    "node": "Address 시트 데이터 행 순서(1부터)",
+    "link": "300001 + Rail 시트 데이터 행 순서(0부터)"
+  },
+  "nodes": [
+    {
+      "id": 1,
+      "name": "n_A",
+      "x": 0.0,
+      "y": 0.0,
+      "zcu": "Z1",
+      "zcuRole": "stop"
+    },
+    {
+      "id": 2,
+      "name": "n_B",
+      "x": 3000.0,
+      "y": 0.0,
+      "zcu": "Z1",
+      "zcuRole": "reset"
+    },
+    {
+      "id": 3,
+      "name": "n_C",
+      "x": 3000.0,
+      "y": 4000.0,
+      "zcu": null,
+      "zcuRole": "none"
+    },
+    {
+      "id": 4,
+      "name": "n_D",
+      "x": 0.0,
+      "y": 4000.0,
+      "zcu": "Z2",
+      "zcuRole": "stop"
+    }
+  ],
+  "links": [
+    {
+      "id": 300001,
+      "name": "r_AB",
+      "from": 1,
+      "to": 2,
+      "bay": "BAY1",
+      "length": 3000,
+      "curve": false
+    },
+    {
+      "id": 300002,
+      "name": "r_BC",
+      "from": 2,
+      "to": 3,
+      "bay": "BAY1",
+      "length": 4000,
+      "curve": true
+    },
+    {
+      "id": 300003,
+      "name": "r_CD",
+      "from": 3,
+      "to": 4,
+      "bay": "BAY2",
+      "length": 3000,
+      "curve": false
+    },
+    {
+      "id": 300004,
+      "name": "r_DA",
+      "from": 4,
+      "to": 1,
+      "bay": "BAY2",
+      "length": 4000,
+      "curve": false
+    },
+    {
+      "id": 300005,
+      "name": "r_AC",
+      "from": 1,
+      "to": 3,
+      "bay": "INTER",
+      "length": 5000,
+      "curve": true
+    }
+  ],
+  "bays": [
+    {
+      "id": "BAY1",
+      "kind": "intrabay",
+      "neighbors": [
+        "BAY2"
+      ],
+      "bounds": {
+        "minX": 0.0,
+        "minY": 0.0,
+        "maxX": 3000.0,
+        "maxY": 4000.0
+      }
+    },
+    {
+      "id": "BAY2",
+      "kind": "intrabay",
+      "neighbors": [
+        "BAY1"
+      ],
+      "bounds": {
+        "minX": 0.0,
+        "minY": 0.0,
+        "maxX": 3000.0,
+        "maxY": 4000.0
+      }
+    },
+    {
+      "id": "INTER",
+      "kind": "unknown",
+      "neighbors": [],
+      "bounds": {
+        "minX": 0.0,
+        "minY": 0.0,
+        "maxX": 3000.0,
+        "maxY": 4000.0
+      }
+    }
+  ],
+  "equipment": [
+    {
+      "id": "EQ1",
+      "toolGroup": "TG",
+      "bay": "BAY1",
+      "x": 1500.0,
+      "y": -1000.0,
+      "width": 1000.0,
+      "height": 800.0
+    }
+  ],
+  "ports": [
+    {
+      "id": "P1",
+      "type": "LSTB",
+      "equipment": null,
+      "link": 300001,
+      "distance": 1000.0,
+      "x": 1000.0,
+      "y": 0.0,
+      "basis": "straight",
+      "estimated": false
+    },
+    {
+      "id": "P2",
+      "type": "EQPPort",
+      "equipment": "EQ1",
+      "link": 300001,
+      "distance": 1500.0,
+      "x": 1500.0,
+      "y": 0.0,
+      "basis": "straight",
+      "estimated": false
+    },
+    {
+      "id": "P3",
+      "type": "UTB",
+      "equipment": null,
+      "link": 300002,
+      "distance": 2000.0,
+      "x": 3000.0,
+      "y": 2000.0,
+      "basis": "curve-chord",
+      "estimated": true
+    },
+    {
+      "id": "P4",
+      "type": "RSTB",
+      "equipment": null,
+      "link": 300003,
+      "distance": 5000.0,
+      "x": 0.0,
+      "y": 4000.0,
+      "basis": "clamped",
+      "estimated": true
+    }
+  ],
+  "zcus": [
+    {
+      "id": "Z1",
+      "nodes": [
+        1,
+        2
+      ],
+      "stopNodes": [
+        1
+      ],
+      "resetNodes": [
+        2
+      ]
+    },
+    {
+      "id": "Z2",
+      "nodes": [
+        4
+      ],
+      "stopNodes": [
+        4
+      ],
+      "resetNodes": []
+    },
+    {
+      "id": "Z3",
+      "nodes": [],
+      "stopNodes": [],
+      "resetNodes": []
+    }
+  ],
+  "vehicleTypes": [
+    {
+      "id": "V0",
+      "size": 700.0,
+      "maxSpeed": 1200.0,
+      "acceleration": 2000.0,
+      "deceleration": 3000.0,
+      "minDistance": 100.0
+    }
+  ],
+  "assumptions": [
+    "좌표 · 길이 단위는 mm이고 높이(Z)는 원본에 없다. 3D 높이는 화면에서 가정값으로 둔다.",
+    "쉼표만 적힌 EQP_NAME · ZCU_NAME은 '없음'으로 본다(원본 표기 관례). 그런 노드는 어떤 ZCU에도 속하지 않는다.",
+    "노드 번호 = Address 시트 데이터 행 순서(1부터), 링크 번호 = 300001 + Rail 시트 데이터 행 순서. 실차 로그의 번호 규칙은 확인하지 않았다.",
+    "링크 길이는 두 노드 사이 직선 거리(반올림)다. 곡선 링크의 실제 형상(반지름 · 중심)은 원본에 없어 정하지 않았고, 곡선 길이는 실제 궤적보다 짧다.",
+    "포트 DISTANCE는 링크 출발 노드에서 잰 거리로 보고 두 노드를 잇는 직선 위에 놓았다. 곡선 링크 위 포트와 거리가 링크를 벗어난 포트는 estimated다.",
+    "설비 POSITION_X · Y의 기준점(중심 · 모서리)과 WIDTH · HEIGHT의 축은 원본에 정의가 없어 평면 가로 · 세로로 본다."
+  ],
+  "warnings": [
+    {
+      "code": "SKIPPED_EQUIPMENT",
+      "sheet": "Equipment",
+      "row": 3,
+      "count": 1,
+      "message": "NAME or POSITION is empty or not a number"
+    },
+    {
+      "code": "BAY_NOT_IN_SHEET",
+      "sheet": "Bay",
+      "row": null,
+      "count": 1,
+      "message": "a bay used by Rail or Equipment is not in the Bay sheet"
+    },
+    {
+      "code": "PORT_DISTANCE_CLAMPED",
+      "sheet": "Port",
+      "row": 5,
+      "count": 1,
+      "message": "DISTANCE is outside the link; clamped"
+    },
+    {
+      "code": "SKIPPED_PORT",
+      "sheet": "Port",
+      "row": 6,
+      "count": 1,
+      "message": "NAME is empty, RAILLINE_NAME does not match any Rail NAME, or DISTANCE is not a number"
+    },
+    {
+      "code": "ZCU_WITHOUT_NODES",
+      "sheet": "ZCU",
+      "row": null,
+      "count": 1,
+      "message": "a ZCU has no nodes in the Address sheet"
+    }
+  ]
+}

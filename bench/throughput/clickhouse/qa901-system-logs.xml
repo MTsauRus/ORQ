@@ -1,0 +1,10 @@
+<!-- QA-901 전용 ClickHouse 설정(compose.qa901.yml이 이 프로젝트의 서버에만 넣는다).
+     part_log: INSERT가 만든 part(NewPart)와 병합(MergeParts) 사건을 남겨 part 생성량 · 병합 부담을 잰다.
+     query_log는 서버 기본값(켜짐, 7.5초마다 기록)을 그대로 쓴다. 원문(raw) 값은 이 표들에 들어가지 않는다. -->
+<clickhouse>
+    <part_log>
+        <database>system</database>
+        <table>part_log</table>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </part_log>
+</clickhouse>

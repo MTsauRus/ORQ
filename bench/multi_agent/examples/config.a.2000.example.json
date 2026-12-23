@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "namespace": "scale2000",
+  "role": "a",
+  "vehicles": 2000,
+  "devicePrefix": "OHT",
+  "targetMode": "lan",
+  "targetHost": "192.168.0.20",
+  "targetPort": 18100,
+  "localDataRoot": "C:/path/to/S15P31A508/data",
+  "groupSize": 200,
+  "startBatchSize": 25,
+  "batchTimeoutSec": 90,
+  "agentMemoryLimit": "64m",
+  "diskFreeFloor": "200g",
+  "durationSec": 600,
+  "drainTimeoutSec": 1800,
+  "seed": 1,
+  "profile": "peak",
+  "simHostPort": 18190
+}

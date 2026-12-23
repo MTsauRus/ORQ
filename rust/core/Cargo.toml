@@ -1,0 +1,19 @@
+[package]
+name = "oht-core"
+version = "0.1.0"
+edition = "2021"
+description = "SRV-213 shared contracts: java.time instants, Kafka LogEvent v1, LogBodyCodec, promoted columns"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+mimalloc = { version = "0.1", optional = true, default-features = false }
+tikv-jemallocator = { version = "0.7", optional = true }
+
+[features]
+# Allocator for the bench binaries in this crate (the store/ingest binaries choose their own).
+mimalloc = ["dep:mimalloc"]
+jemalloc = ["dep:tikv-jemallocator"]

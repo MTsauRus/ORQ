@@ -1,0 +1,8 @@
+# OPS-811 · Prometheus web 설정(--web.config.file) 예시. 로컬 시험용 공개 값이다 — EC2 에서는 secrets/web.yml 로 복사해 바꾼다(Git 제외).
+# basic auth 는 모든 경로(remote write · 조회 · /metrics · /-/healthy)에 걸린다. 두 계정의 권한은 같다(용도 · 교체 단위만 다름).
+#   agent   : 노트북 에이전트의 remote_write 가 쓴다              (평문: agent_local_dev)
+#   grafana : Grafana 데이터소스와 서버 self scrape 가 쓴다       (평문: grafana_local_dev)
+# 해시 만들기: docker run --rm httpd:2.4-alpine htpasswd -nbB <이름> '<비밀번호>'  → 콜론 뒤 $2y$... 부분.
+basic_auth_users:
+  agent: $2y$05$vD45vvdgdKExW4EVD4OkGu/OcARuVEw9W29ksu4HIw5.gMvC2I4g6
+  grafana: $2y$05$Ia2XZO/5a4tdO1qGlrWGx.eOkjjanZZ8n8CaESxN9612vjQdkUirO

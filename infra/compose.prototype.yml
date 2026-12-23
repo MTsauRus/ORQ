@@ -1,0 +1,186 @@
+# OPS-809 · OHT 1대 전체 파이프라인 프로토타입
+#   정규화 JSONL 파일 → Fluent Bit → Spring ingest → Kafka → 같은 Spring의 배치 컨슈머 → ClickHouse
+#   → Spring 조회 API → 최소 React 화면
+#
+# 실행 (프로젝트 루트에서):
+#   docker compose -p oht-prototype -f infra/compose.prototype.yml up -d --build
+#
+# ClickHouse 서버 로그 · 에이전트 위치 DB/버퍼는 data/scratch/OPS-809/에 둔다.
+# Kafka · ClickHouse 데이터는 이 project 전용 named volume(로컬 Docker 디스크)에 둔다(OPS-809 · BUF-306).
+# 모든 원문 상태는 Git 추적에서 제외되고, 볼륨은 `down -v`로만 지워진다(대외비 §0).
+# 공개 포트는 전부 127.0.0.1에만 묶는다. 성능 튜닝값이 아니라 1대 학습용 출발값이다.
+
+name: oht-prototype
+
+services:
+  kafka:
+    image: apache/kafka:4.3.1
+    environment:
+      CLUSTER_ID: cgxkeKyxWe-sb9wzi2iAVA
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://127.0.0.1:${OHT_KAFKA_HOST_PORT:-19092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # 단일 브로커 · 복제 1. 디스크 파손 · 호스트 손실에 대한 고가용성이 아니다.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # 토픽은 수집 서버가 고정 설정(파티션 1)으로 만든다. 오타 토픽이 자동 생성되지 않게 막는다.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      # BUF-306: 기본은 이 project 전용 named volume(oht-prototype_kafka-data). Docker Desktop(Windows)의 bind mount는
+      # 세그먼트 쓰기 · 인덱스 · 체크포인트 rename마다 VM과 Windows 파일 공유를 왕복해 ACK가 늦어진다.
+      # Linux 호스트이거나 상태를 폴더째 복사해야 하는 시험이면 OHT_KAFKA_DATA=../data/scratch/OPS-809/state/kafka 로 bind.
+      # 원문이 들어 있다. ClickHouse 볼륨과 한 쌍으로 남기거나(`down`) 지운다(`down -v`).
+      - ${OHT_KAFKA_DATA:-kafka-data}:/var/lib/kafka/data
+    ports:
+      - "127.0.0.1:${OHT_KAFKA_HOST_PORT:-19092}:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.34.13
+    environment:
+      CLICKHOUSE_DB: oht
+      CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      # 로컬 loopback 전용 개발 기본값. 실제 배포 비밀번호가 아니다(.env로 덮어쓸 수 있음).
+      CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes:
+      # ClickHouse 데이터는 이 compose 프로젝트 전용 named volume(oht-prototype_clickhouse-data)에 둔다(2026-10-19 승인).
+      # Docker Desktop(Windows)의 bind mount에서는 part 디렉터리 rename이 Permission denied로 실패해 INSERT가 안 된다.
+      # 원문이 들어 있으므로 정리 때 `docker compose -p oht-prototype -f infra/compose.prototype.yml down -v`로 지운다.
+      # Linux 호스트에서는 OHT_CLICKHOUSE_DATA=../data/scratch/OPS-809/state/clickhouse 로 bind mount를 쓸 수 있다.
+      - ${OHT_CLICKHOUSE_DATA:-clickhouse-data}:/var/lib/clickhouse
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/state/clickhouse-log
+        target: /var/log/clickhouse-server
+        bind: { create_host_path: true }
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/zz-oht-logging.xml:ro
+    ports:
+      - "127.0.0.1:${OHT_CLICKHOUSE_HOST_PORT:-18123}:8123"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend/Dockerfile
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OHT_STORE_CLICKHOUSE_URL: http://clickhouse:8123
+      OHT_STORE_CLICKHOUSE_USER: ${OHT_CLICKHOUSE_USER:-oht}
+      OHT_STORE_CLICKHOUSE_PASSWORD: ${OHT_CLICKHOUSE_PASSWORD:-oht_local_dev}
+      # Fluent Bit 컨테이너의 read-only mount 위치. source는 이 아래 실행 폴더부터의 상대 경로로 정리된다.
+      OHT_INGEST_SOURCE_ROOT: /logs
+      # DSH-516 실시간 위치(기본 켜짐). all 역할 한 JVM이라 대수가 많은 시험에서는 OHT_LIVE_ENABLED=false (docs/decisions/0026)
+      OHT_LIVE_ENABLED: ${OHT_LIVE_ENABLED:-true}
+      # SRV-215: ingest가 oht.live.v1에 복사하고 api가 그것만 읽는다. 되돌리려면 OHT_LIVE_TOPIC=oht.logs.v1 + OHT_LIVE_TAP_ENABLED=false.
+      OHT_LIVE_TOPIC:
+      OHT_LIVE_TAP_ENABLED:
+      # AC4 재현용(기본 비활성). 경로를 주면 첫 배치 INSERT 성공 직후 commit 전에 프로세스를 한 번 강제 종료한다.
+      #   예: OHT_FAULT_HALT_AFTER_INSERT_MARKER=/var/lib/oht-backend/halted-once (state/backend 아래에 남는다)
+      OHT_PIPELINE_HALT_AFTER_INSERT_MARKER: ${OHT_FAULT_HALT_AFTER_INSERT_MARKER:-}
+      # BUF-302 큐 설정. 값 없이 이름만 적어 호스트 환경변수를 그대로 넘긴다(없으면 application.yaml 기본값:
+      # 파티션 24 · 복제 1 · min ISR 1 · 보존 7일 · 바이트 무제한 · 저장 워커 12 · poll 최대 3000건 · 상태 표본 5s).
+      #   예: OHT_PIPELINE_CONCURRENCY=4 docker compose -p oht-prototype -f infra/compose.prototype.yml up -d backend
+      OHT_PIPELINE_PARTITIONS:
+      OHT_PIPELINE_REPLICATION_FACTOR:
+      OHT_PIPELINE_MIN_INSYNC_REPLICAS:
+      OHT_PIPELINE_RETENTION:
+      OHT_PIPELINE_RETENTION_BYTES:
+      OHT_PIPELINE_CONCURRENCY:
+      OHT_PIPELINE_MONITOR_INTERVAL:
+      # BUF-303 봉투 결함 격리(기본 켜짐 = 결함을 격리 토픽에 옮기고 진행). 끄려면 OHT_PIPELINE_QUARANTINE_ENABLED=false(결함에서 저장 워커 정지).
+      # 재투입은 같은 이미지를 프로필 quarantine-replay로 한 번 실행한다(docs/impl/BUF-303_소비_적재_격리_경계/result.md).
+      # 기본값으로 돌리려면 변수를 지운다(unset). VAR= 처럼 빈 값으로 두면 빈 문자열이 그대로 넘어가 시작에 실패한다(다른 OHT_PIPELINE_* 도 같다).
+      OHT_PIPELINE_QUARANTINE_ENABLED:
+      OHT_PIPELINE_QUARANTINE_RETENTION:
+      OHT_PIPELINE_QUARANTINE_REPLAY_DRY_RUN:
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx768m
+    volumes:
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/state/backend
+        target: /var/lib/oht-backend
+        bind: { create_host_path: true }
+    ports:
+      - "127.0.0.1:${OHT_BACKEND_HOST_PORT:-18080}:8080"
+    depends_on:
+      kafka: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health/liveness >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    # AC4 강제 종료(exit 137) 뒤 자동으로 다시 뜨게 한다. docker compose stop 으로 멈춘 경우는 다시 띄우지 않는다.
+    restart: on-failure
+
+  agent:
+    image: fluent/fluent-bit:5.2.0
+    environment:
+      OHT_DEVICE_ID: ${OHT_DEVICE_ID:-OHT-0001}
+      OHT_INGEST_HOST: backend
+      OHT_INGEST_PORT: "8080"
+      OHT_AGENT_LOG_LEVEL: ${OHT_AGENT_LOG_LEVEL:-info}
+      # BUF-301 요청 본문 gzip(서버 gzip 수신 SRV-201 전제). 비압축은 OHT_AGENT_COMPRESS= (빈 값)로 띄운다.
+      # 변수가 없을 때만 gzip이 되도록 :- 가 아니라 - 를 쓴다.
+      OHT_AGENT_COMPRESS: ${OHT_AGENT_COMPRESS-gzip}
+    volumes:
+      # 발생기 출력 루트. 실행마다 runs/<고유실행명>/ 폴더를 새로 만든다.
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/runs
+        target: /logs
+        read_only: true
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/state/agent-db
+        target: /fluent-bit/db
+        bind: { create_host_path: true }
+      - type: bind
+        source: ${OPS809_SCRATCH:-../data/scratch/OPS-809}/state/agent-buffer
+        target: /fluent-bit/buffer
+        bind: { create_host_path: true }
+      - ../agent/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    ports:
+      - "127.0.0.1:${OHT_AGENT_HOST_PORT:-12020}:2020"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/frontend/Dockerfile
+    volumes:
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${OHT_FRONTEND_HOST_PORT:-15173}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  kafka-data:
+  clickhouse-data:

@@ -1,0 +1,120 @@
+# OPS-811 · 노트북 에이전트 — Prometheus 에이전트 모드 1개. 메인 서버 노트북에서 파이프라인 옆에 띄운다.
+#   docker compose --env-file infra/observability/agent.env.example -p oht-obs-agent -f infra/compose.obs-agent.yml up -d
+#
+# - 파이프라인 compose(oht-lb / oht-lb-scale)는 바꾸지 않는다. 그 프로젝트의 네트워크에 external 로 들어가 backend 를 긁는다.
+#   → 순서: 파이프라인 up → 에이전트 up. 파이프라인을 내리거나 갈아 끼울 때는 에이전트를 먼저 `down`(volume 유지) 한다.
+#     에이전트가 붙어 있으면 파이프라인 `down` 의 네트워크 삭제가 실패하고, 에이전트 `restart` 로는 네트워크가 바뀌지 않는다.
+# - 호스트 포트 없음. 상태는 `docker compose -p oht-obs-agent logs` 와 `exec agent wget -qO- localhost:9090/api/v1/targets`.
+# - 공식 이미지 entrypoint 는 /bin/prometheus 라 셸이 돌지 않으므로 entrypoint 를 /bin/sh 로 바꿔 템플릿을 렌더링한 뒤 exec 한다.
+#   필수 env 가 비면 바로 실패한다(조용히 기본값으로 뜨지 않음).
+# - WAL 은 named volume(oht-obs-agent_wal). EC2 가 잠시 죽어도 보존 최소 5분 · 최대 4시간 안에는 다시 보낸다.
+# - OPS-806: 대상은 구성별 폴더 targets/${OHT_OBS_TARGETS}(all · split · dist-s · dist-q · dist-d · dist-1host)를 통째로 마운트한다.
+#   자원(컨테이너 · VM) 수집은 --profile resources + OHT_OBS_RESOURCES=on. cAdvisor 는 Docker 이름공간을 읽는 특권 컨테이너라 선택 사항이다.
+#   발생 노트북(장비별 Fluent Bit)은 이 파일 대신 QA-915 prepare 가 만드는 compose/obs.yml 을 쓴다(그룹 네트워크에 붙어야 해서).
+
+name: oht-obs-agent
+
+services:
+  agent:
+    image: ${OHT_OBS_PROMETHEUS_IMAGE:-prom/prometheus:v3.13.5}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    environment:
+      OHT_OBS_REMOTE_URL: ${OHT_OBS_REMOTE_URL:?set OHT_OBS_REMOTE_URL}
+      OHT_OBS_HOST_LABEL: ${OHT_OBS_HOST_LABEL:?set OHT_OBS_HOST_LABEL}
+      OHT_OBS_AGENT_USER: ${OHT_OBS_AGENT_USER:-agent}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        [ -n "$$OHT_OBS_REMOTE_URL" ] && [ -n "$$OHT_OBS_HOST_LABEL" ] && [ -n "$$OHT_OBS_AGENT_USER" ]
+        [ -r /etc/prometheus/secrets/agent.password ] || { echo "agent.password missing in secrets dir" >&2; exit 1; }
+        sed -e "s|__REMOTE_URL__|$$OHT_OBS_REMOTE_URL|" -e "s|__HOST_LABEL__|$$OHT_OBS_HOST_LABEL|" -e "s|__AGENT_USER__|$$OHT_OBS_AGENT_USER|" \
+          /etc/prometheus/agent.template.yml > /tmp/agent.yml
+        exec /bin/prometheus --agent \
+          --config.file=/tmp/agent.yml \
+          --storage.agent.path=/prometheus \
+          --storage.agent.retention.min-time=5m \
+          --storage.agent.retention.max-time=4h \
+          --web.listen-address=:9090
+    volumes:
+      - ./observability/prometheus/agent.yml:/etc/prometheus/agent.template.yml:ro
+      - ./observability/prometheus/targets/${OHT_OBS_TARGETS:-all}:/etc/prometheus/targets:ro
+      - ./observability/prometheus/targets-resources/${OHT_OBS_RESOURCES:-off}:/etc/prometheus/targets-resources:ro
+      - ${OHT_OBS_SECRETS_DIR:-./observability/secrets.example}:/etc/prometheus/secrets:ro
+      # 이미지에 있는 /prometheus(소유 nobody)에 붙여야 named volume 이 쓰기 가능하게 초기화된다. 렌더링한 설정은 /tmp(쓰기 가능).
+      - wal:/prometheus
+    extra_hosts:
+      # Linux 호스트에서도 host.docker.internal 이 풀리게 한다(Docker Desktop 은 원래 됨). SSH 터널 포트를 이 이름으로 본다.
+      - "host.docker.internal:host-gateway"
+    networks:
+      - pipeline
+      - default
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    restart: unless-stopped
+
+  # ── OPS-806 자원 수집(--profile resources). 같은 project 의 default 네트워크에서 agent 가 이름으로 긁는다. 호스트 포트 없음. ──
+  cadvisor:
+    profiles: [resources]
+    image: ${OHT_OBS_CADVISOR_IMAGE:-gcr.io/cadvisor/cadvisor:v0.52.1}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    # Docker Desktop(cgroup v2 · containerd 이미지 저장소)에서 확인한 조합(2026-10-28): 호스트 cgroup 이름공간 + containerd 팩토리.
+    # Docker 팩토리는 이 저장소에서 컨테이너 레이어를 못 찾아 컨테이너를 놓친다. 라벨은 id="/docker/<id>" 뿐이라 container-info 와 조인한다.
+    privileged: true
+    cgroup: host
+    command:
+      - --docker_only=false
+      - --containerd=/var/run/containerd/containerd.sock
+      - --containerd-namespace=moby
+      - --raw_cgroup_prefix_whitelist=/docker/
+      - --store_container_labels=false
+      - --housekeeping_interval=15s
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp,disk,diskIO
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/containerd:/var/run/containerd:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+  node-exporter:
+    profiles: [resources]
+    image: ${OHT_OBS_NODE_EXPORTER_IMAGE:-prom/node-exporter:v1.8.2}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    # Docker VM(Docker Desktop 이면 WSL VM) 전체 메모리 · CPU · 디스크 · 네트워크. rslave 전파는 Docker Desktop 에서 거부돼 ro 만 쓴다.
+    pid: host
+    command: ["--path.rootfs=/host"]
+    volumes:
+      - /:/host:ro
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+  container-info:
+    profiles: [resources]
+    image: ${OHT_OBS_PYTHON_IMAGE:-python:3.12-slim}
+    pull_policy: ${OHT_OBS_PULL_POLICY:-missing}
+    # 컨테이너 id → 이름 · compose project/service · 장비(oht.qa915.device). Docker 목록만 읽는다(읽기 전용 소켓).
+    command: ["python", "-I", "/app/container_info.py", "--port", "9188", "--docker-socket", "/var/run/docker.sock"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./observability/exporters/container_info.py:/app/container_info.py:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped
+
+volumes:
+  wal:
+
+networks:
+  pipeline:
+    external: true
+    name: ${OHT_OBS_PIPELINE_NETWORK:-oht-lb_default}

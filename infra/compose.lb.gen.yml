@@ -1,0 +1,96 @@
+# OPS-817 · 배치 C′(결정 0038) — 발생기 PC(G)에 띄우는 LB(nginx) 한 대. 서버 PC 에는 LB 가 없다(compose.dist.split-s2.yml).
+#   Fluent Bit(이 PC 의 컨테이너들) → 이 PC LAN IP:18600(hairpin) → lb:80 → <S1>:18080 · <S2>:18080(ingest, round-robin)
+#   조회 화면 · api 는 api_pool(<S1>:18081 <S2>:18081, OPS-821 — S2 api 가 없으면 S1 만)로.
+#
+#   docker compose --env-file infra/lb/genlb.env -p oht-genlb -f infra/compose.lb.gen.yml up -d
+#   원클릭: bench\kit\2 발생기 켜기.cmd 가 설정 창의 "LB 위치 = G" 일 때 먼저 띄운다(ops814-g-up.ps1).
+#
+# - 이미지는 공개 nginx 그대로(빌드 없음). frontend 빌드(oht-dist-lb:local)는 쓰지 않으므로 정적 화면은 nginx 기본 페이지다.
+#   조회 화면이 필요하면 S1:18081(api) 또는 기존 LB 이미지를 쓴다.
+# - 설정은 infra/lb/ 를 그대로 마운트한다(nginx.conf · templates · docker-entrypoint.d/25-oht-upstreams.sh · metrics).
+#   upstream 은 OHT_LB_INGEST_UPSTREAMS · OHT_LB_API_UPSTREAMS(공백 구분 host:port)로 준다. 비어 있으면 기동에 실패한다.
+# - /var/cache/nginx(본문 임시 파일, 원문 포함 가능)는 tmpfs. 디스크에 남지 않는다.
+# - 바인드는 이 PC 의 LAN IP(0.0.0.0 금지). 방화벽을 열 필요는 없다(같은 PC 의 Fluent Bit 만 붙는다). 조회 화면을 다른 PC 에서 보려면 그 PC 에만 연다.
+# - lb-metrics 사이드카가 접근 로그를 :9464 지표로 낸다(peer 라벨 = S1/S2). 발생기 런처가 별도 관측 에이전트(project oht-genlb-obs,
+#   infra/compose.obs-agent.yml · targets/genlb · 네트워크 oht-genlb_default)를 같이 띄워 lb:9464 를 긁는다(host 라벨 = 발생기 라벨).
+# 숫자는 compose.dist.yml 의 lb 와 같다. 되돌릴 때 down -v 로 지울 것은 없다(볼륨 없음).
+
+name: oht-genlb
+
+services:
+  lb:
+    image: ${OHT_LB_NGINX_IMAGE:-nginx:1.28.0-alpine}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    environment:
+      NGINX_ENVSUBST_FILTER: ^OHT_LB_
+      OHT_LB_INGEST_UPSTREAMS: ${OHT_LB_INGEST_UPSTREAMS:?set OHT_LB_INGEST_UPSTREAMS (예 "192.168.0.15:18080 192.168.0.16:18080")}
+      OHT_LB_API_UPSTREAMS: ${OHT_LB_API_UPSTREAMS:?set OHT_LB_API_UPSTREAMS (예 "192.168.0.15:18081 192.168.0.16:18081")}
+      # BUF-313: 기본 3 → 0. 순간적인 연결 실패에 S 를 통째로 빼면(두 대 다 빠지면 전부 502) 차량 재전송이 몰린다(LB-14 167배).
+      # 죽은 S 우회는 아래 NEXT_UPSTREAM 이 요청 단위로 한다.
+      OHT_LB_UPSTREAM_MAX_FAILS: ${OHT_LB_UPSTREAM_MAX_FAILS:-0}
+      OHT_LB_UPSTREAM_FAIL_TIMEOUT: ${OHT_LB_UPSTREAM_FAIL_TIMEOUT:-5s}
+      # worker 당 upstream 유휴 연결 수. 기본 32 는 예전과 같다. 연결이 몰릴 때 새 연결 · TIME_WAIT 를 줄이려면 올린다(genlb.env).
+      OHT_LB_UPSTREAM_KEEPALIVE: ${OHT_LB_UPSTREAM_KEEPALIVE:-32}
+      # OPS-821 · 실패한 요청을 LB 가 받아 둔 본문으로 다른 S 에 한 번 더 보낸다(첫 시도부터 10s 안). non_idempotent(기본) =
+      # 연결 실패 + 이미 보낸 POST 의 오류 · 시간 초과(첫 S 가 Kafka 에 썼으면 중복 가능 → 끝에서 접음), connect = 연결 실패만(BUF-313),
+      # off = 예전(바로 502). 503 · 4xx 는 어느 값이든 넘기지 않는다. 죽은 S 를 빼는 것은 위 MAX_FAILS · FAIL_TIMEOUT(0 이면 빼지 않음).
+      OHT_LB_NEXT_UPSTREAM: ${OHT_LB_NEXT_UPSTREAM:-non_idempotent}
+      OHT_LB_NEXT_UPSTREAM_TIMEOUT: ${OHT_LB_NEXT_UPSTREAM_TIMEOUT:-10s}
+      # OPS-821 · 능동 상태 검사(docker-entrypoint.d/35-oht-healthcheck.sh). 1 초마다 S 의 /actuator/health/liveness 를 보고
+      # FALL 번 연속 실패한 S 를 upstream 에서 down 으로 빼고 RISE 번 연속 성공하면 되돌린다(nginx -s reload). 한 pool 이 전부
+      # 실패하면 아무것도 빼지 않는다(fail-open). 검사 결과 · reload 비용은 lb-metrics :9464 → Grafana 03 장.
+      # BENCH_RELOAD_EVERY 는 reload 비용 측정용(초, 0 = 끔) — 상태 변화 없이도 그 간격마다 reload 한다. 실험 외에는 0.
+      OHT_LB_HC_ENABLED: ${OHT_LB_HC_ENABLED:-true}
+      OHT_LB_HC_INTERVAL: ${OHT_LB_HC_INTERVAL:-1}
+      OHT_LB_HC_TIMEOUT: ${OHT_LB_HC_TIMEOUT:-1}
+      OHT_LB_HC_FALL: ${OHT_LB_HC_FALL:-3}
+      OHT_LB_HC_RISE: ${OHT_LB_HC_RISE:-2}
+      OHT_LB_HC_INGEST_PATH: ${OHT_LB_HC_INGEST_PATH:-/actuator/health/liveness}
+      OHT_LB_HC_API_PATH: ${OHT_LB_HC_API_PATH:-/actuator/health/liveness}
+      OHT_LB_HC_BENCH_RELOAD_EVERY: ${OHT_LB_HC_BENCH_RELOAD_EVERY:-0}
+      # 상태 검사 지표의 peer 라벨(S1 · S2). lb-metrics 와 같은 값.
+      OHT_LB_PEER_NAMES: ${OHT_LB_PEER_NAMES:-}
+      OHT_LB_RESOLVER: ${OHT_LB_RESOLVER:-127.0.0.11}
+      OHT_LB_PROXY_CONNECT_TIMEOUT: ${OHT_LB_PROXY_CONNECT_TIMEOUT:-3s}
+      OHT_LB_PROXY_SEND_TIMEOUT: ${OHT_LB_PROXY_SEND_TIMEOUT:-30s}
+      OHT_LB_PROXY_READ_TIMEOUT: ${OHT_LB_PROXY_READ_TIMEOUT:-30s}
+      OHT_LB_CLIENT_BODY_TIMEOUT: ${OHT_LB_CLIENT_BODY_TIMEOUT:-30s}
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./lb/templates:/etc/nginx/templates:ro
+      - ./lb/docker-entrypoint.d/25-oht-upstreams.sh:/docker-entrypoint.d/25-oht-upstreams.sh:ro
+      - ./lb/docker-entrypoint.d/35-oht-healthcheck.sh:/docker-entrypoint.d/35-oht-healthcheck.sh:ro
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx:size=256m
+    ulimits:
+      nofile: { soft: 16384, hard: 16384 }
+    ports:
+      - "${OHT_LB_BIND_IP:?set OHT_LB_BIND_IP (이 PC 의 LAN IP)}:${OHT_LB_PORT:-18600}:80"
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  lb-metrics:
+    # OPS-806 · 접근 로그(syslog UDP, lb 의 localhost:5140) → route · 상태코드 · peer 지표(:9464). lb 의 네트워크 이름공간을 같이 쓴다.
+    image: ${OHT_OBS_FLUENTBIT_IMAGE:-fluent/fluent-bit:5.2.0}
+    pull_policy: ${OHT_LB_PULL_POLICY:-missing}
+    network_mode: "service:lb"
+    environment:
+      # peer 라벨을 IP 대신 이름(S1 · S2)으로. "<host>=<이름>" 공백 구분(metrics/route.lua). 비우면 IP 그대로.
+      OHT_LB_PEER_NAMES: ${OHT_LB_PEER_NAMES:-}
+    volumes:
+      - ./lb/metrics:/fluent-bit/etc:ro
+    depends_on:
+      lb: { condition: service_started }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+    restart: unless-stopped

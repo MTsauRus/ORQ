@@ -1,0 +1,3887 @@
+{
+  "uid": "oht-entry",
+  "title": "03 입구 · 수신 · 조회 (LB · ingest · API)",
+  "description": "LB 상태코드, ingest 수락 · 거절 · 유입 상한, Kafka 발행 대기, 조회 API 오류 · 지연.",
+  "tags": [
+    "ops-806",
+    "entry"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "노트북(host)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "query": {
+          "query": "label_values(up, host)",
+          "refId": "host"
+        },
+        "definition": "label_values(up, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "시험 실행 시작·종료",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "oht-prometheus"
+        },
+        "enable": true,
+        "iconColor": "blue",
+        "hide": false,
+        "expr": "changes(max(oht_sim_running{host=~\"$host\"})[1m:15s]) > 0",
+        "step": "30s",
+        "titleFormat": "시험 실행 상태 변화",
+        "textFormat": "발생기 실행 상태가 바뀌었다(oht_sim_running)."
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "01 한눈에 보기",
+      "url": "/d/oht-overview?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "02 수집 · 발생기 · Fluent Bit",
+      "url": "/d/oht-agent?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "03 입구 · 수신 · 조회 (LB · ingest · API)",
+      "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "04 큐 · 저장 (Kafka · store)",
+      "url": "/d/oht-queue-store?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "05 DB (ClickHouse)",
+      "url": "/d/oht-clickhouse?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "06 자원 (노트북 · 컨테이너 · JVM)",
+      "url": "/d/oht-resources?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "07 관측 경로",
+      "url": "/d/oht-obs-path?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "title": "08 핵심 지표 10 (실험 비교)",
+      "url": "/d/oht-key?${__url_time_range}&${host:queryparam}",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "실시간 파이프라인",
+      "url": "/public/oht-pipeline/index.html",
+      "targetBlank": true,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **LB** — LB 구간의 최악 상태. 신호(LB 502·504 비율(2분), LB 수집 413·415 응답(10분), LB 앞단 포기 408·499 비율(5분), LB 앞단 대기 평균(G→LB), LB 수집 응답 p95)와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(clamp_max(((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"502|504\"}[2m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[2m])), 1) * 100) >= bool 1) + ((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"502|504\"}[2m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[2m])), 1) * 100) >= bool 5), 2), \"sig\", \"lb.unreachable\", \"\", \"\") or label_replace(((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"413|415\"}[10m]))) or vector(0)) >= bool 1) * 2), \"sig\", \"lb.4xx\", \"\", \"\") or label_replace(((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"408|499\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[5m])), 1) * 100) >= bool 1), \"sig\", \"lb.clientabort\", \"\", \"\") or label_replace(clamp_max(((sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))) >= bool 1) + ((sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))) >= bool 5), 2), \"sig\", \"lb.clientwait\", \"\", \"\") or label_replace(clamp_max(((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[5m])))) >= bool 5), 2), \"sig\", \"lb.p95\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"lb\"}) - sum(up{host=~\"$host\",job=\"lb\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"lb\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"lb\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "LB",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "LB 상세",
+          "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **ingest** — ingest 구간의 최악 상태. 신호(ingest 유입 상한(요청) 사용률, ingest 유입 상한(바이트) 사용률, ingest 바쁨 거절 비율, ingest 바쁨 거절 지속(3분), ingest 4xx 거절(요청, 10분), ingest Kafka 발행 실패 비율(5분), INVALID 레코드 비율, ingest 수집 응답 p95, ingest 재시작(10분), ingest 오류 로그(10분))와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(clamp_max(((max(oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100) >= bool 70) + ((max(oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100) >= bool 90), 2), \"sig\", \"ingest.satreq\", \"\", \"\") or label_replace(clamp_max(((max(oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100) >= bool 70) + ((max(oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100) >= bool 90), 2), \"sig\", \"ingest.satbytes\", \"\", \"\") or label_replace(((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[5m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 0), \"sig\", \"ingest.busy\", \"\", \"\") or label_replace((((min_over_time((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[1m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[1m])), 1e-9) * 100)[3m:30s])) > bool 5) * 2), \"sig\", \"ingest.busysustained\", \"\", \"\") or label_replace((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=~\"rejected_4..\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"ingest.rej4xx\", \"\", \"\") or label_replace(clamp_max(((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=\"kafka_unavailable\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1) * 100) >= bool 1) + ((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=\"kafka_unavailable\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1) * 100) >= bool 10), 2), \"sig\", \"ingest.kafka\", \"\", \"\") or label_replace(clamp_max(((sum(rate(oht_ingest_records_total{host=~\"$host\",parse_status=\"INVALID\"}[5m])) / clamp_min(sum(rate(oht_ingest_records_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 0) + ((sum(rate(oht_ingest_records_total{host=~\"$host\",parse_status=\"INVALID\"}[5m])) / clamp_min(sum(rate(oht_ingest_records_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 1), 2), \"sig\", \"ingest.invalid\", \"\", \"\") or label_replace(clamp_max(((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[5m])))) >= bool 5), 2), \"sig\", \"ingest.p95\", \"\", \"\") or label_replace((((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"ingest.restart\", \"\", \"\") or label_replace((((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"ingest|all\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"ingest.errlog\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}) - sum(up{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "ingest",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "ingest 상세",
+          "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 2,
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **API** — API 구간의 최악 상태. 신호(조회 API 오류 비율(503 거절 제외), 조회 API 응답 p95, api 재시작(10분), api 오류 로그(10분))와 관측 범위(대상 일부·전부 실패) 중 가장 나쁜 값. \"미배치\" = 이 구성에 수집 대상이 없음. 누르면 상세 대시보드로 간다. 왜 그런지는 아래 \"지금 문제\" 표.\n\n**읽는 법**: 초록 정상 · 노랑 주의 · 빨강 위험 · 회색 수집 대상 없음. 왜 그런지는 아래 \"지금 문제\" 표에서 보고, 누르면 상세 장으로 간다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(max(label_replace(clamp_max(((((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) / clamp_min((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])) or vector(0))), 1e-9) * 100) and on() ((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) * 300 >= 3)) >= bool 1) + ((((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) / clamp_min((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])) or vector(0))), 1e-9) * 100) and on() ((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) * 300 >= 3)) >= bool 5), 2), \"sig\", \"api.errors\", \"\", \"\") or label_replace(clamp_max(((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m]) or rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m]) or rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])))) >= bool 5), 2), \"sig\", \"api.p95\", \"\", \"\") or label_replace((((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"api.restart\", \"\", \"\") or label_replace((((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"api|all\"}[10m]))) or vector(0)) >= bool 1), \"sig\", \"api.errlog\", \"\", \"\") or label_replace(((count(up{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}) - sum(up{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}) > bool 0) + (sum(up{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}) == bool 0)), \"sig\", \"coverage\", \"\", \"\")) and on() (count(up{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}) > 0)) or on() vector(-1)",
+          "legendFormat": "API",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "미배치",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "주의",
+                  "color": "yellow",
+                  "index": 1
+                },
+                "2": {
+                  "text": "위험",
+                  "color": "red",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "미배치",
+                  "color": "#6e7079",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [
+        {
+          "title": "API 상세",
+          "url": "/d/oht-entry?${__url_time_range}&${host:queryparam}",
+          "targetBlank": false
+        }
+      ],
+      "id": 3,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "**어디가 느린가**: 「요청 1건 소요 시간」에서 앞단 대기가 크면 G~LB(회선 · 보내는 PC), ingest 처리가 크면 서버 쪽. 서버 쪽이면 유입 상한 사용률 → 바쁨 거절 사유 → CPU 순서로 본다. **분배**: LB 는 S1 · S2 에 같은 가중치로 번갈아 보낸다(라운드 로빈, 고정 배정 없음). 상태 검사에 실패한 서버는 잠시 뺀다. **상태코드**: 413 · 415 만 묶음을 버리고 나머지(503 · 502 · 504 · 408 · 499)는 Fluent Bit 이 다시 보낸다. 자세한 뜻은 「오류 응답」 설명. LB 지표는 UDP 로 받아 추세 · 비율용이다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "지금 문제",
+      "description": "**무엇**: 지금(고정 창 기준) 주의·위험인 신호만 보인다. 위험이 위로 온다. \"현재 값\"은 신호의 값(장비 신호는 문제 대상 수). 복구되면 판정 창(2~10분)이 지난 뒤 사라진다. 지난 사고는 \"시험 구간 누적\" 표에서 본다. 비어 있으면 문제 없음.\n\n**읽는 법**: 비어 있으면 문제 없음. 위험이 위로 온다. 기준 칸이 판정 조건이고, 복구되면 판정 창이 지난 뒤 사라진다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"502|504\"}[2m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[2m])), 1) * 100) >= bool 1) + ((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"502|504\"}[2m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[2m])), 1) * 100) >= bool 5), 2)) > 0, \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 502·504 비율(2분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"413|415\"}[10m]))) or vector(0)) >= bool 1) * 2)) > 0, \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 수집 413·415 응답(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"408|499\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[5m])), 1) * 100) >= bool 1)) > 0, \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 앞단 포기 408·499 비율(5분)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))) >= bool 1) + ((sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))) >= bool 5), 2)) > 0, \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 앞단 대기 평균(G→LB)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[5m])))) >= bool 5), 2)) > 0, \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 수집 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((max(oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100) >= bool 70) + ((max(oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100) >= bool 90), 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 유입 상한(요청) 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥90\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((max(oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100) >= bool 70) + ((max(oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100) >= bool 90), 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 유입 상한(바이트) 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥90\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[5m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 0)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 바쁨 거절 비율\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((min_over_time((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[1m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[1m])), 1e-9) * 100)[3m:30s])) > bool 5) * 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 바쁨 거절 지속(3분)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"위험 >5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=~\"rejected_4..\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 4xx 거절(요청, 10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=\"kafka_unavailable\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1) * 100) >= bool 1) + ((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=\"kafka_unavailable\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1) * 100) >= bool 10), 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest Kafka 발행 실패 비율(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥10 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((sum(rate(oht_ingest_records_total{host=~\"$host\",parse_status=\"INVALID\"}[5m])) / clamp_min(sum(rate(oht_ingest_records_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 0) + ((sum(rate(oht_ingest_records_total{host=~\"$host\",parse_status=\"INVALID\"}[5m])) / clamp_min(sum(rate(oht_ingest_records_total{host=~\"$host\"}[5m])), 1e-9) * 100) > bool 1), 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"INVALID 레코드 비율\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 / 위험 >1 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[5m])))) >= bool 5), 2)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 수집 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"ingest|all\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 오류 로그(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) / clamp_min((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])) or vector(0))), 1e-9) * 100) and on() ((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) * 300 >= 3)) >= bool 1) + ((((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) / clamp_min((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])) or vector(0))), 1e-9) * 100) and on() ((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) * 300 >= 3)) >= bool 5), 2)) > 0, \"stage\", \"API\", \"\", \"\"), \"signal\", \"조회 API 오류 비율(503 거절 제외)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((clamp_max(((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m]) or rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])))) >= bool 1) + ((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m]) or rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])))) >= bool 5), 2)) > 0, \"stage\", \"API\", \"\", \"\"), \"signal\", \"조회 API 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"API\", \"\", \"\"), \"signal\", \"api 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"api|all\"}[10m]))) or vector(0)) >= bool 1)) > 0, \"stage\", \"API\", \"\", \"\"), \"signal\", \"api 오류 로그(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"502|504\"}[2m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[2m])), 1) * 100), \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 502·504 비율(2분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"413|415\"}[10m]))) or vector(0)), \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 수집 413·415 응답(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"위험 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"408|499\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[5m])), 1) * 100), \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 앞단 포기 408·499 비율(5분)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))), \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 앞단 대기 평균(G→LB)\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le) (rate(oht_lb_http_request_seconds_bucket{host=~\"$host\",route=\"ingest\"}[5m])))), \"stage\", \"LB\", \"\", \"\"), \"signal\", \"LB 수집 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((max(oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 유입 상한(요청) 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥90\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((max(oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 유입 상한(바이트) 사용률\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥70 / 위험 ≥90\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[5m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1e-9) * 100), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 바쁨 거절 비율\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((min_over_time((sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"rejected_busy\"}[1m])) / clamp_min(sum(rate(oht_ingest_requests_total{host=~\"$host\"}[1m])), 1e-9) * 100)[3m:30s])), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 바쁨 거절 지속(3분)\", \"\", \"\"), \"kind\", \"포화\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"위험 >5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=~\"rejected_4..\"}[10m]))) or vector(0)), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 4xx 거절(요청, 10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((sum(increase(oht_ingest_requests_total{host=~\"$host\",result=\"kafka_unavailable\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_ingest_requests_total{host=~\"$host\"}[5m])), 1) * 100), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest Kafka 발행 실패 비율(5분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥10 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((sum(rate(oht_ingest_records_total{host=~\"$host\",parse_status=\"INVALID\"}[5m])) / clamp_min(sum(rate(oht_ingest_records_total{host=~\"$host\"}[5m])), 1e-9) * 100), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"INVALID 레코드 비율\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 >0 / 위험 >1 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[5m])))), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 수집 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"ingest|all\"}[10m]))) or vector(0)), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"ingest|all\"}[10m]))) or vector(0)), \"stage\", \"ingest\", \"\", \"\"), \"signal\", \"ingest 오류 로그(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) / clamp_min((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])) or vector(0))), 1e-9) * 100) and on() ((sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"500|502|504\"}[5m])) + (sum(rate(http_server_requests_seconds_count{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\",status=~\"500|502|504\"}[5m])) or vector(0))) * 300 >= 3)), \"stage\", \"API\", \"\", \"\"), \"signal\", \"조회 API 오류 비율(503 거절 제외)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"%\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[5m]) or rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"GET\"}[5m])))), \"stage\", \"API\", \"\", \"\"), \"signal\", \"조회 API 응답 p95\", \"\", \"\"), \"kind\", \"지연\", \"\", \"\"), \"unit\", \"초\", \"\", \"\"), \"rule\", \"주의 ≥1 / 위험 ≥5 (초기값)\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(resets(process_uptime_seconds{host=~\"$host\",job=\"oht-backend\",role=~\"api|all\"}[10m]))) or vector(0)), \"stage\", \"API\", \"\", \"\"), \"signal\", \"api 재시작(10분)\", \"\", \"\"), \"kind\", \"정지\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\") or label_replace(label_replace(label_replace(label_replace(label_replace(((sum(increase(logback_events_total{host=~\"$host\",job=\"oht-backend\",level=\"error\",role=~\"api|all\"}[10m]))) or vector(0)), \"stage\", \"API\", \"\", \"\"), \"signal\", \"api 오류 로그(10분)\", \"\", \"\"), \"kind\", \"오류\", \"\", \"\"), \"unit\", \"건·개\", \"\", \"\"), \"rule\", \"주의 ≥1\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "stage": "구간",
+              "signal": "신호",
+              "kind": "종류",
+              "unit": "단위",
+              "rule": "기준",
+              "Value #A": "상태",
+              "Value #B": "현재 값"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "상태",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "상태",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "없음",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "상태"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "정상",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "주의",
+                        "color": "yellow",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "위험",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "미배치",
+                        "color": "#6e7079",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 2
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "LB — 어디가 느린가 · 얼마나 몰리나",
+      "collapsed": false,
+      "panels": [],
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**앞단 대기 평균** — **무엇**: 수집 요청 1건에서 LB 가 본문을 받고 응답을 돌려주는 데 쓴 평균 시간(전체 − LB→ingest).\n\n**정상**: 수십 ms 이하\n\n**주의·위험**: 주의 ≥1 / 위험 ≥5 (초기값) — 회선이나 보내는 PC가 느리다. ingest 를 늘려도 나아지지 않는다.\n\n**먼저 볼 곳**: 03의 회선 사용량, 06의 발생 노트북 CPU · 네트워크.\n\n**근거**: 본문은 LB 가 다 받은 뒤 ingest 로 넘기므로(proxy_request_buffering on) 이 시간은 ingest 와 무관하다.\n\n**읽는 법**: 1초를 넘으면 G~LB 구간이 느린 것이다. 이 값만 높고 ingest 처리 평균이 낮으면 서버가 아니라 회선이나 보내는 PC를 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_client_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))",
+          "legendFormat": "앞단 대기 평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **ingest 처리 평균** — 수집 요청 1건에서 LB 가 ingest 응답을 기다린 평균 시간(최근 5분).\n\n**읽는 법**: 1초를 넘으면 서버 쪽이 느린 것이다. 아래 서버별 유입 상한 · CPU 를 이어서 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_upstream_seconds_sum{host=~\"$host\",route=\"ingest\"}[5m])) / sum(rate(oht_lb_http_upstream_seconds_count{host=~\"$host\",route=\"ingest\"}[5m]))",
+          "legendFormat": "ingest 처리 평균",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 4,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **열린 연결** — 보내는 쪽(G 의 Fluent Bit)이 LB 에 지금 열어 둔 TCP 연결 수.\n\n**읽는 법**: 보내는 Fluent Bit 출력 수와 비슷하면 정상이다. 계속 늘면 요청이 끝나지 않고 쌓이는 중이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(nginx_connections_active{host=~\"$host\"})",
+          "legendFormat": "열린 연결",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **수신 회선** — G→LB 로 들어오는 요청 바이트 속도(최근 2분, 압축된 그대로).\n\n**읽는 법**: 회선 한도와 비교한다. 팀 공유기 유선은 100 Mbit이다. 한도보다 한참 낮은데 앞단 대기가 크면 보내는 PC나 무선 품질을 의심한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_request_bytes_sum{host=~\"$host\"}[2m])) * 8",
+          "legendFormat": "수신 회선",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**앞단 포기 비율 (5분)** — **무엇**: 최근 5분 수집 요청 중 G~LB 구간에서 끊긴 비율.\n\n**정상**: 0%\n\n**주의·위험**: 주의 ≥1 (초기값) — 앞단이 막혀 같은 묶음이 다시 온다. 서버가 이미 처리했다면 재전송 중복이 된다.\n\n**먼저 볼 곳**: 03의 요청 1건 소요 시간, 동시 연결 수, 서버별 수신 회선.\n\n**근거**: 408 = 본문이 제시간에 안 옴, 499 = 보내는 쪽이 응답을 기다리다 끊음. Fluent Bit 이 재시도하므로 유실은 아니다.\n\n**읽는 법**: 0% 가 정상. 1% 를 넘으면 주의. Fluent Bit 이 다시 보내므로 유실은 아니지만, 서버가 이미 처리한 묶음이면 중복이 된다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "((sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"408|499\"}[5m]))) or vector(0)) / clamp_min(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[5m])), 1) * 100",
+          "legendFormat": "앞단 포기 비율 (5분)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**버려진 응답 413·415 (10분)** — **무엇**: 최근 10분 수집 경로(POST /api/v1/logs)에서 버려지는 413 · 415 응답 수.\n\n**정상**: 0\n\n**주의·위험**: 위험 ≥1 — 그 묶음이 버려진다(유실).\n\n**먼저 볼 곳**: 413 이면 본문 크기(Fluent Bit 묶음 크기), 415 면 인코딩(Content-Encoding) 설정.\n\n**근거**: 413(본문 8 MiB 초과) · 415(지원 안 하는 인코딩)는 에이전트가 재시도 없이 버린다. LB 자체 413 은 ingest 지표에 안 남아 여기서만 보인다. 400 은 408 뒤 조각이 대부분이라 뺐고, 진짜 400 폐기는 02 「Fluent Bit 폐기」가 잡는다. 발생기 켜기의 연결 확인(빈 요청)은 route=probe 로 빠져 세지 않는다.\n\n**읽는 법**: 0이 정상. 413(본문 8 MiB 초과) · 415(형식 · 압축 불일치)는 묶음이 재시도 없이 버려진다. 400 은 대부분 408 뒤 조각이라 여기서 뺐다 — 진짜 폐기는 02 「폐기 레코드」로 확정",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "(sum(increase(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"413|415\"}[10m]))) or vector(0)",
+          "legendFormat": "버려진 응답 413·415 (10분)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 20,
+        "y": 10,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "수집 요청 상태코드 (요청/초)",
+      "description": "**무엇**: LB 에서 본 POST /api/v1/logs 의 상태코드별 속도. **상태코드**: 200 = 받아서 Kafka 에 넣음. 503 = ingest 가 지금 못 받음(Service Unavailable) — 유입 상한에 걸림(바쁨) 또는 Kafka 발행 실패 → 재시도. 502 = LB 가 ingest 에 연결 못 함 · 연결이 끊김(Bad Gateway) → 재시도. 504 = ingest 가 제한 시간 안에 응답 안 함(Gateway Timeout) → 재시도. 408 = 보내는 쪽 본문이 제한 시간(client_body_timeout) 안에 다 안 옴(Request Timeout) → 재시도. 499 = 응답 전에 보내는 쪽(Fluent Bit)이 기다리다 연결을 끊음(nginx 전용 코드) → 재시도. 400 = 요청 형식 오류(Bad Request). 대부분은 408 로 끊긴 연결에 남은 본문 조각이라 ingest 까지 가지 않는다. 413 = 본문이 8 MiB 를 넘음(Payload Too Large) → **버림**. 415 = 지원하지 않는 형식 · 압축(Unsupported Media Type) → **버림**.\n\n**읽는 법**: 대부분 200 이면 정상. 503 은 ingest 가 바쁘거나 Kafka 발행에 실패해 돌려보낸 것, 502·504 는 서버에 못 닿은 것, 408·499 는 G~LB 에서 끊긴 것이고 모두 재시도된다. 413·415 만 버려진다",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (status) (rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\"}[$__rate_interval]))",
+          "legendFormat": "{{status}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "요청 1건 소요 시간 — 어디서 걸렸나 (평균, 초)",
+      "description": "**무엇**: 수집 요청 1건의 평균 시간을 앞단(G~LB)과 ingest 처리(LB→ingest)로 나눠 쌓았다. 쌓은 높이 = LB 에서 잰 전체 시간.\n\n**읽는 법**: 어느 색이 두꺼운지 본다. 앞단 대기가 두꺼우면 회선이나 보내는 PC, ingest 처리가 두꺼우면 서버 쪽이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_client_seconds_sum{host=~\"$host\",route=\"ingest\"}[$__rate_interval])) / sum(rate(oht_lb_http_request_seconds_count{host=~\"$host\",route=\"ingest\"}[$__rate_interval]))",
+          "legendFormat": "앞단 대기(G~LB)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_upstream_seconds_sum{host=~\"$host\",route=\"ingest\"}[$__rate_interval])) / sum(rate(oht_lb_http_request_seconds_count{host=~\"$host\",route=\"ingest\"}[$__rate_interval]))",
+          "legendFormat": "ingest 처리(LB→ingest)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 40,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "동시 연결 수",
+      "description": "**무엇**: 보내는 쪽(G 의 Fluent Bit)이 LB 에 열어 둔 TCP 연결 수(nginx stub_status). Fluent Bit 출력마다 연결을 열어 두고(keep-alive) 여러 요청에 다시 쓰므로, 장비(출력)가 많을수록 크다. 열린 연결 = 헤더 읽는 중 + 처리 중 + 유휴. 상한은 nginx worker_connections(4096) × worker 수이고, 넘으면 오른쪽 「버린 연결」이 생긴다.\n\n**읽는 법**: 보내는 Fluent Bit 출력 수와 비슷하면 정상(출력마다 연결을 열어 두고 다시 쓴다). 처리 중이 계속 늘면 요청이 끝나지 않고 쌓이는 중이다. 유휴가 많고 처리 중이 적으면 여유가 있다",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(nginx_connections_active{host=~\"$host\"})",
+          "legendFormat": "열린 연결",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(nginx_connections_writing{host=~\"$host\"})",
+          "legendFormat": "처리 중(본문 수신 · ingest 대기 · 응답)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(nginx_connections_reading{host=~\"$host\"})",
+          "legendFormat": "요청 헤더 읽는 중",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(nginx_connections_waiting{host=~\"$host\"})",
+          "legendFormat": "유휴(keepalive)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "새 연결 · 버린 연결 (개/초)",
+      "description": "**무엇**: **새 연결** = LB 가 새로 받은 TCP 연결 속도. 연결을 다시 쓰면(keep-alive) 요청이 많아도 낮다 — 평소 요청 수백/초에 새 연결 수/초. 높게 이어지면 연결이 자꾸 끊겨 다시 맺는 중이다(keep-alive 시간 초과 · 408/499 끊김 · nginx reload). 새 연결마다 TCP 연결 비용이 들어 앞단 대기가 늘어난다. **버린 연결** = 받았지만 연결 한도(worker_connections)를 넘어 바로 닫은 연결(수락 − 처리). 0 이어야 하고, 0 보다 크면 그 연결의 요청은 Fluent Bit 에서 연결 오류로 재시도된다 → worker_connections 를 올린다.\n\n**읽는 법**: 새 연결은 요청 수보다 훨씬 작아야 정상(연결 재사용). 요청 수에 가깝게 오르면 연결이 자꾸 끊기는 중이다(408·499 · reload 와 같이 본다). 버린 연결은 0 이어야 하고, 0 보다 크면 연결 한도를 넘었다",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(nginx_connections_accepted{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "새 연결",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(nginx_connections_accepted{host=~\"$host\"}[$__rate_interval])) - sum(rate(nginx_connections_handled{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "버린 연결",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "오류 응답 — 버려짐 · 재시도됨 (요청/초)",
+      "description": "**무엇**: **상태코드**: 200 = 받아서 Kafka 에 넣음. 503 = ingest 가 지금 못 받음(Service Unavailable) — 유입 상한에 걸림(바쁨) 또는 Kafka 발행 실패 → 재시도. 502 = LB 가 ingest 에 연결 못 함 · 연결이 끊김(Bad Gateway) → 재시도. 504 = ingest 가 제한 시간 안에 응답 안 함(Gateway Timeout) → 재시도. 408 = 보내는 쪽 본문이 제한 시간(client_body_timeout) 안에 다 안 옴(Request Timeout) → 재시도. 499 = 응답 전에 보내는 쪽(Fluent Bit)이 기다리다 연결을 끊음(nginx 전용 코드) → 재시도. 400 = 요청 형식 오류(Bad Request). 대부분은 408 로 끊긴 연결에 남은 본문 조각이라 ingest 까지 가지 않는다. 413 = 본문이 8 MiB 를 넘음(Payload Too Large) → **버림**. 415 = 지원하지 않는 형식 · 압축(Unsupported Media Type) → **버림**. **버려짐**(유실)은 413 · 415 뿐이고 0 이어야 한다. 나머지는 Fluent Bit 이 같은 묶음을 다시 보내 유실이 아니지만, 늘면 그만큼 밀리고 재전송 중복이 생길 수 있다. 실제로 버려진 레코드는 02 「재시도 · 포기 · 폐기」의 폐기 레코드로 확정한다.\n\n**읽는 법**: 413·415(버려짐)는 0 이어야 한다. 503 이 가장 흔한 오류다 — 아래 「수집 요청 결과」에서 rejected_busy(바쁨)인지 kafka_unavailable(Kafka 발행 실패)인지 본다. 502·504 는 서버 장애 · 과부하, 408·499 는 G~LB 회선 · 보내는 PC 문제. 400 이 408 과 같이 움직이면 조각이라 무시해도 된다. unparsed 가 오르면 LB 지표 자체가 틀린 것이다",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"413|415\"}[$__rate_interval]))",
+          "legendFormat": "413·415 버려짐(유실)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=\"503\"}[$__rate_interval]))",
+          "legendFormat": "503 ingest 바쁨 · Kafka 발행 실패 → 재시도",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",status=~\"502|504\"}[$__rate_interval]))",
+          "legendFormat": "502·504 서버에 못 닿음 → 재시도",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=~\"408|499\"}[$__rate_interval]))",
+          "legendFormat": "408·499 앞단 끊김 → 재시도",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",status=\"400\"}[$__rate_interval]))",
+          "legendFormat": "400 (대부분 408 뒤 조각)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"unparsed\"}[$__rate_interval]))",
+          "legendFormat": "unparsed (LB 지표 해석 실패)",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 6
+      }
+    },
+    {
+      "type": "row",
+      "title": "서버별 — LB 분배 · ingest (S1 · S2)",
+      "collapsed": false,
+      "panels": [],
+      "id": 18,
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "G 의 LB 가 S1 · S2 의 ingest 로 같은 비율로 번갈아 보낸다(라운드 로빈). 범례의 **S1 · S2** 는 서버 이름이다 (LB 쪽 그래프는 LB 가 붙인 이름, ingest 쪽 그래프는 그 서버 관측 에이전트 이름 dist-app = S1 · dist-app-2 = S2 를 바꿔 쓴 것). 두 서버의 요청 수 · 처리 시간 · 수락 · 거절이 비슷해야 정상이다. 한쪽만 느리거나 503 이 몰리면 그 서버(또는 G→그 서버 회선)를, 분배 자체가 치우치면 아래 「서버별 배정 상태」(그 서버가 빠졌는지)를 본다. 서버를 한 대만 띄우면 선이 하나다.",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 3
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "LB → 서버별 요청 (요청/초)",
+      "description": "**무엇**: 수집 요청이 어느 서버로 갔는지(서버까지 간 요청만). 2대면 두 선이 겹쳐야 한다. 서버까지 못 간 요청(앞단 끊김 408 · 499 등)은 위 「오류 응답」에서 본다.\n\n**읽는 법**: 2대면 두 선이 겹쳐야 정상. 한쪽이 계속 낮으면 그 서버가 빠졌거나(아래 배정 상태) 느린 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (peer) (rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",peer!=\"none\"}[$__rate_interval]))",
+          "legendFormat": "{{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 분배 비율 (%)",
+      "description": "**무엇**: 서버별 요청 수 ÷ 서버까지 간 전체. 2대면 50 : 50 근처여야 한다. 한쪽이 계속 작으면 그 서버가 LB 에서 빠져 있거나(상태 검사) 느려서 덜 가는 것이다.\n\n**읽는 법**: 50 : 50 근처면 정상. 한쪽이 계속 60% 를 넘으면 다른 서버가 빠졌거나 느려 덜 가는 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (peer) (rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",peer!=\"none\"}[$__rate_interval])) / scalar(sum(rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",peer!=\"none\"}[$__rate_interval]))) * 100",
+          "legendFormat": "{{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 8,
+        "y": 37,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 ingest 처리 p95 (초)",
+      "description": "**무엇**: LB 가 그 서버의 응답을 기다린 시간의 p95(서버까지 간 요청만). 한 서버만 높으면 그 서버의 유입 상한 · CPU 를 본다.\n\n**읽는 법**: 두 선이 겹치면 정상. 한 서버만 높으면 그 서버의 유입 상한 · CPU 를 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, peer) (rate(oht_lb_http_upstream_seconds_bucket{host=~\"$host\",route=\"ingest\"}[$__rate_interval])))",
+          "legendFormat": "{{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 16,
+        "y": 37,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 거절 · 오류 응답 (요청/초)",
+      "description": "**무엇**: 그 서버가 돌려준 429 · 5xx(503 = 그 서버가 바쁨 · 502 · 504 = 그 서버에 못 닿음). 한쪽에만 몰리면 그 서버 문제다.\n\n**읽는 법**: 0 이어야 한다. 한 서버의 503 만 오르면 그 서버의 유입 상한이 먼저 찬 것, 502 · 504 는 그 서버에 못 닿은 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (peer, upstream_status) (rate(oht_lb_http_requests_total{host=~\"$host\",route=\"ingest\",upstream_status=~\"429|5..\"}[$__rate_interval]))",
+          "legendFormat": "{{peer}} {{upstream_status}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 수신 회선 (bit/초)",
+      "description": "**무엇**: LB 가 그 서버로 넘긴 요청 본문(압축된 그대로)을 비트로 환산. G→S1 · G→S2 회선 부담을 나눠 본다.\n\n**읽는 법**: 두 선이 비슷해야 정상. 회선 한도(유선 100 Mbit)에 붙어 평평하면 그 회선이 병목이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (peer) (rate(oht_lb_http_request_bytes_sum{host=~\"$host\",route=\"ingest\",peer!=\"none\"}[$__rate_interval])) * 8",
+          "legendFormat": "{{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 8,
+        "y": 44,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 ingest 수락 (줄/초)",
+      "description": "**무엇**: 각 서버의 ingest 가 수락한 레코드 속도. 위 LB 분배 비율과 같은 비율이어야 한다.\n\n**읽는 법**: 두 선이 겹쳐야 정상(LB 분배 비율과 같은 비율).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(sum by (host) (rate(oht_ingest_records_total{host=~\"$host\"}[$__rate_interval])), \"srv\", \"$1\", \"host\", \"(.*)\"), \"srv\", \"S1\", \"host\", \"dist-(app|q)\"), \"srv\", \"S2\", \"host\", \"dist-(app|q)-2\")",
+          "legendFormat": "{{srv}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 16,
+        "y": 44,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 유입 상한 사용률 (%)",
+      "description": "**무엇**: 처리 중 요청 수 ÷ 설정 상한(가장 바쁜 ingest).\n\n**정상**: 수십 % 이하\n\n**주의·위험**: 주의 ≥70 / 위험 ≥90 — 90% 넘으면 곧 503 바쁨 거절이 난다.\n\n**먼저 볼 곳**: 03의 바쁨 거절·06의 ingest CPU.\n\n**근거**: SRV-201 동시 요청 상한(oht.ingest.max-concurrent-requests, 넘으면 503 INGEST_BUSY). 인스턴스별 최대값.\n\n**선**: 「S1 요청 수」 = 지금 처리 중인 요청 수 ÷ 동시 요청 상한, 「S1 바이트」 = 처리 중인 요청 본문 바이트 합 ÷ 바이트 상한. 둘 중 하나라도 100% 에 닿으면 그 서버가 503(바쁨)으로 거절한다.\n\n**읽는 법**: 70% 주의 · 90% 위험. 요청 수가 먼저 차면 처리가 늦은 것, 바이트가 먼저 차면 묶음이 큰 것이다. 두 서버가 비슷해야 한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(max by (host) (oht_ingest_inflight_requests{host=~\"$host\"} / oht_ingest_inflight_limit_requests{host=~\"$host\"}) * 100, \"srv\", \"$1\", \"host\", \"(.*)\"), \"srv\", \"S1\", \"host\", \"dist-(app|q)\"), \"srv\", \"S2\", \"host\", \"dist-(app|q)-2\")",
+          "legendFormat": "{{srv}} 요청 수",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(max by (host) (oht_ingest_inflight_bytes{host=~\"$host\"} / oht_ingest_inflight_limit_bytes{host=~\"$host\"}) * 100, \"srv\", \"$1\", \"host\", \"(.*)\"), \"srv\", \"S1\", \"host\", \"dist-(app|q)\"), \"srv\", \"S2\", \"host\", \"dist-(app|q)-2\")",
+          "legendFormat": "{{srv}} 바이트",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 26,
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 ingest CPU (%)",
+      "description": "**무엇**: ingest 프로세스 CPU(그 PC 코어 전체 대비). 두 서버가 비슷해야 하고, 한쪽만 높으면 분배 쏠림 또는 그 PC 의 다른 부하다.\n\n**읽는 법**: CPU 는 그 PC 코어 전체 대비라 100% 가 코어 전부다. 두 서버가 비슷해야 하고 한쪽만 높으면 그 PC 의 다른 부하나 분배 쏠림이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(max by (host) (process_cpu_usage{host=~\"$host\",role=~\"ingest|all\"}) * 100, \"srv\", \"$1\", \"host\", \"(.*)\"), \"srv\", \"S1\", \"host\", \"dist-(app|q)\"), \"srv\", \"S2\", \"host\", \"dist-(app|q)-2\")",
+          "legendFormat": "{{srv}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 27,
+      "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "LB — 서버 상태 검사",
+      "collapsed": false,
+      "panels": [],
+      "id": 28,
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "text",
+      "title": "읽는 법",
+      "options": {
+        "mode": "markdown",
+        "content": "LB 안의 스크립트가 1 초마다 S1 · S2 의 ingest · api 에 `/actuator/health/liveness` 를 보내, 3 번 연속 실패한 서버를 LB 배정에서 빼고 2 번 연속 성공하면 되돌린다(그때마다 nginx 설정 다시 읽기 = reload). pool 의 서버가 전부 실패하면 아무것도 빼지 않는다(fail-open).",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false
+        }
+      },
+      "id": 29,
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 2
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **상태 검사** — 1 = LB 안 검사 루프가 돌고 있음, 0 = 꺼짐(OHT_LB_HC_ENABLED=false). 값이 없으면 LB 지표 자체가 안 들어오는 것이다.\n\n**읽는 법**: 켜짐이면 정상. 꺼짐이면 죽은 서버를 LB 가 요청 실패로만 알아차린다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max(oht_lb_hc_enabled{host=~\"$host\"})",
+          "legendFormat": "상태 검사",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "꺼짐",
+                  "color": "#6e7079",
+                  "index": 0
+                },
+                "1": {
+                  "text": "켜짐",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 30,
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **뺀 서버 수** — 상태 검사로 LB 배정에서 뺀 서버(pool 별로 센다). 0 이어야 정상.\n\n**읽는 법**: 0 이면 정상. 1 이상이면 아래 \"서버별 배정 상태\"에서 어느 서버인지 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "count(max by (pool, peer) (oht_lb_hc_state{host=~\"$host\"}) == 0) or vector(0)",
+          "legendFormat": "뺀 서버 수",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 31,
+      "gridPos": {
+        "x": 6,
+        "y": 61,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **fail-open pool** — pool 의 서버가 전부 검사에 실패해 아무것도 빼지 않은 pool 수. 0 이어야 정상 — 1 이면 검사 경로 · LB 네트워크 · 두 서버 모두를 본다.\n\n**읽는 법**: 0 이어야 한다. 1 이면 한 pool 의 서버가 전부 검사에 실패한 것이라 검사 경로부터 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(oht_lb_hc_failopen{host=~\"$host\"})",
+          "legendFormat": "fail-open pool",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 32,
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **마지막 검사 후 (초)** — 검사 루프가 마지막으로 한 바퀴를 끝낸 뒤 지난 시간. 간격(기본 1 초) + 수집 주기(15 초) 안이어야 하고, 계속 늘면 루프가 멈춘 것이다.\n\n**읽는 법**: 수십 초 안이면 정상(수집 주기 15 초). 계속 늘면 검사 루프가 멈췄다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "time() - max(oht_lb_hc_last_run_timestamp_seconds{host=~\"$host\"})",
+          "legendFormat": "마지막 검사 후 (초)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 33,
+      "gridPos": {
+        "x": 18,
+        "y": 61,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "서버별 배정 상태 (1 받음 · 0 뺌)",
+      "description": "**무엇**: 상태 검사가 LB 배정에 적용한 상태. 0 으로 내려간 구간 동안 그 서버로는 요청이 가지 않았다.\n\n**읽는 법**: 모든 선이 1 이면 정상. 0 으로 떨어진 구간 = 그 서버를 뺀 시간.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "min by (pool, peer) (oht_lb_hc_state{host=~\"$host\"})",
+          "legendFormat": "{{pool}} {{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 34,
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "상태 검사 실패 (회/초)",
+      "description": "**무엇**: 서버별 검사 실패 속도(연결 실패 · 시간 초과 · 4xx · 5xx). 간격이 1 초면 계속 실패할 때 1.\n\n**읽는 법**: 0 이어야 정상. 1 근처로 계속이면 그 서버가 죽었거나 닿지 않는다. 가끔 튀는 값은 순간 시간 초과다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (pool, peer) (rate(oht_lb_hc_probes_total{host=~\"$host\",result=\"fail\"}[$__rate_interval]))",
+          "legendFormat": "{{pool}} {{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 35,
+      "gridPos": {
+        "x": 6,
+        "y": 64,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "상태 검사 응답 시간 (초)",
+      "description": "**무엇**: 서버별 마지막 검사의 응답 시간(LB→서버 새 연결 + liveness 응답). 제한 시간(기본 1 초)에 붙으면 시간 초과다.\n\n**읽는 법**: 수 ms 가 정상. 부하 중 수백 ms 로 오르면 그 서버의 새 연결 수락이 느린 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "max by (pool, peer) (oht_lb_hc_probe_seconds{host=~\"$host\"})",
+          "legendFormat": "{{pool}} {{peer}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 36,
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "nginx reload 횟수 (회/분)",
+      "description": "**무엇**: reload 를 왜(state = 서버 상태 변화 · bench = 측정용 강제 간격) 했고 결과가 어땠는지(ok · fail = 새 설정 거부 · timeout = 5 초 안에 새 worker 가 안 뜸).\n\n**읽는 법**: 평소에는 0 이고 서버가 빠지거나 돌아올 때만 생긴다. 계속 생기면 서버가 들락날락하는 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (reason, result) (increase(oht_lb_reload_total{host=~\"$host\"}[1m]))",
+          "legendFormat": "{{reason}} {{result}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 37,
+      "gridPos": {
+        "x": 18,
+        "y": 64,
+        "w": 6,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "ingest — 수락 · 거절",
+      "collapsed": false,
+      "panels": [],
+      "id": 38,
+      "gridPos": {
+        "x": 0,
+        "y": 71,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "수집 요청 결과 (요청/초)",
+      "description": "**무엇**: ingest 가 요청마다 낸 결과. accepted = 수락 · rejected_busy = 503 바쁨 · rejected_4xx = 형식 · 크기 · kafka_unavailable = Kafka 발행 실패(Rust ingest 의 유일한 발행 지표) · empty_body = 연결 확인용 빈 요청.\n\n**읽는 법**: accepted 가 대부분이면 정상. rejected_busy 는 유입 상한에 걸린 것이고 재시도된다. kafka_unavailable 은 Kafka 발행 실패라 0 이어야 한다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (result) (rate(oht_ingest_requests_total{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "{{result}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 39,
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "바쁨 거절 사유 (회/초)",
+      "description": "**무엇**: 503 INGEST_BUSY 가 어느 유입 상한에서 났는지. 요청 수 상한과 처리 중 바이트 상한이며, 값은 ingest 설정을 따른다.\n\n**읽는 법**: 0이 정상. 바이트 상한이 많으면 묶음이 크거나 바이트 상한이 작은 것, 요청 수 상한이 많으면 처리가 늦은 것(CPU · Kafka 발행)이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_ingest_busy_total{host=~\"$host\",limit=\"requests\"}[$__rate_interval]))",
+          "legendFormat": "요청 수 상한",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_ingest_busy_total{host=~\"$host\",limit=\"bytes\"}[$__rate_interval]))",
+          "legendFormat": "바이트 상한",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 40,
+      "gridPos": {
+        "x": 8,
+        "y": 72,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "ingest 수락 응답 p50 · p95 (200만)",
+      "description": "**무엇**: ingest 가 수락(200)한 요청 하나를 처리하는 시간의 95백분위(Kafka ACK 포함).\n\n**정상**: 수십 ms 이하\n\n**주의·위험**: 주의 ≥1 / 위험 ≥5 (초기값) — GC 멈춤, Kafka 발행 대기, 해석 CPU 포화.\n\n**먼저 볼 곳**: 03의 GC 멈춤 비율 · 발행 대기 · 지연.\n\n**근거**: 200 은 Kafka ACK 뒤에만 나간다. publish-timeout 20s. 바로 돌려보낸 503 이 섞이면 낮게 나와 200 만 본다.\n\n**읽는 법**: 1초를 넘으면 서버별 CPU 와 Kafka(04) 를 본다. LB 의 ingest 처리보다 훨씬 작으면 ingest 가 받기 전에 기다린 것이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=\"/api/v1/logs\",method=\"POST\",status=\"200\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 41,
+      "gridPos": {
+        "x": 16,
+        "y": 72,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Fluent Bit 묶음 1개에 든 줄 수",
+      "description": "**무엇**: Fluent Bit 은 장비 로그 여러 줄을 묶음(chunk) 하나로 모아 요청 1건으로 보낸다. 이 값 = 수락한 줄 ÷ 수락한 요청 = 묶음 1개의 평균 줄 수.\n\n**읽는 법**: 실시간이면 낮고 일정하다. 갑자기 몇 배로 커지면 밀린 로그를 따라잡는 중이다(Fluent Bit 이 쌓인 만큼 크게 묶는다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_ingest_records_total{host=~\"$host\"}[$__rate_interval])) / sum(rate(oht_ingest_requests_total{host=~\"$host\",result=\"accepted\"}[$__rate_interval]))",
+          "legendFormat": "줄/요청",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 42,
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "레코드 VALID · INVALID (줄/초)",
+      "description": "**무엇**: 수락한 요청 안의 레코드. INVALID = 원문 형식 불량(저장은 됨).\n\n**읽는 법**: INVALID 는 0에 가까워야 한다. 늘면 원문 형식이 바뀐 것이다(저장은 된다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (parse_status) (rate(oht_ingest_records_total{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "{{parse_status}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 43,
+      "gridPos": {
+        "x": 8,
+        "y": 79,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **재전송 중복 추정 (%)** — ingest 가 받아 저장했는데 Fluent Bit 은 응답을 못 받아(끊김 · 시간 초과) 같은 묶음을 다시 보낸 줄의 비율. (ingest 수락 줄 − Fluent Bit 전송 성공 줄) ÷ Fluent Bit 전송 성공 줄, 대시보드 시간 범위 누적. 그만큼 DB 에 같은 줄이 두 번 들어갔을 수 있다. 최종 판정은 QA-915 verify 로 한다.\n\n**읽는 법**: 0 에 가까워야 한다. 실험이 끝난 뒤 시간 범위를 실험 구간에 맞춰 본다(도중에는 집계 시점 차이로 출렁인다). 1% 를 넘으면 408 · 499 · 504 가 많았던 구간을 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "clamp_min(sum(increase(oht_ingest_records_total{host=~\"$host\"}[$__range])) - sum(increase(fluentbit_output_proc_records_total{host=~\"$host\"}[$__range])), 0) / clamp_min(sum(increase(fluentbit_output_proc_records_total{host=~\"$host\"}[$__range])), 1) * 100",
+          "legendFormat": "재전송 중복 추정 (%)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 44,
+      "gridPos": {
+        "x": 16,
+        "y": 79,
+        "w": 4,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "",
+      "description": "**무엇**: **재전송 중복 추정 (줄)** — 위 비율의 줄 수(시간 범위 누적).\n\n**읽는 법**: 0 에 가까워야 한다. 위 비율과 같이 본다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "clamp_min(sum(increase(oht_ingest_records_total{host=~\"$host\"}[$__range])) - sum(increase(fluentbit_output_proc_records_total{host=~\"$host\"}[$__range])), 0)",
+          "legendFormat": "재전송 중복 추정 (줄)",
+          "format": "time_series",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "noValue": "데이터 없음",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 45,
+      "gridPos": {
+        "x": 20,
+        "y": 79,
+        "w": 4,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "조회 API",
+      "collapsed": false,
+      "panels": [],
+      "id": 46,
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "조회 요청 (경로별, 요청/초)",
+      "description": "**무엇**: api 서버가 받은 조회 요청(프론트 화면 · 조회 부하 도구). 수집 POST /api/v1/logs 와 실시간 스트림(오래 열린 연결)은 뺐다. 조회 부하가 없으면 비어 있다.\n\n**읽는 법**: 조회 부하가 있었는지 먼저 본다. 비어 있으면 아래 p95 · 오류도 비어 있는 게 정상이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (uri) (rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[$__rate_interval]))",
+          "legendFormat": "{{uri}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 47,
+      "gridPos": {
+        "x": 0,
+        "y": 87,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "조회 응답 p95 (경로별)",
+      "description": "**무엇**: 조회 요청 처리 시간의 95백분위(POST 검색 포함, 수집 POST · SSE 제외).\n\n**정상**: 1초 미만\n\n**주의·위험**: 주의 ≥1 / 위험 ≥5 (초기값) — 조회가 ClickHouse 를 압박하거나 쓰기와 경합.\n\n**먼저 볼 곳**: 05의 SELECT 시간·메모리.\n\n**근거**: 조회 max_execution_time 10s.\n\n**읽는 법**: 1초 미만이 목표다. 어떤 경로만 느린지 본다(검색은 기간 · 조건에 따라 길다).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\"}[$__rate_interval])))",
+          "legendFormat": "{{uri}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 48,
+      "gridPos": {
+        "x": 8,
+        "y": 87,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "조회 오류 · 거절 (요청/초)",
+      "description": "**무엇**: 조회 요청(수집 POST · 실시간 스트림 제외) 중 500 · 502 · 504 비율(최근 5분). 503(동시 실행 상한 거절)은 뺀다.\n\n**정상**: 0%\n\n**주의·위험**: 주의 ≥1 / 위험 ≥5 (초기값) — 조회 장애.\n\n**먼저 볼 곳**: 03의 조회 오류 · 거절 · 05의 SELECT 실패.\n\n거절 = 동시 실행 상한에 걸려 503 으로 돌려보낸 검색 · 실시간 연결.\n\n**읽는 법**: 5xx 와 거절은 0 이어야 한다. 4xx 는 요청 문제일 수 있다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "oht-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{host=~\"$host\",uri=~\"/api/v1/.+\",uri!=\"/api/v1/logs\",uri!~\"/api/v1/(logs|live)/stream\",status=~\"4..|5..\"}[$__rate_interval]))",
+          "legendFormat": "{{status}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum by (reader) (rate(oht_query_rejected_total{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "검색 거절 {{reader}}",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "oht-prometheus"
+          },
+          "expr": "sum(rate(oht_sse_rejected_total{host=~\"$host\"}[$__rate_interval]))",
+          "legendFormat": "실시간 연결 거절",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "gradientMode": "none",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "데이터 없음"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 49,
+      "gridPos": {
+        "x": 16,
+        "y": 87,
+        "w": 8,
+        "h": 7
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# 줄바꿈을 저장소에서는 항상 LF로 통일한다. Windows·Mac이 섞여 있어 이게 없으면
+# 한 사람이 저장만 해도 파일 전체가 diff로 잡힌다. 체크아웃 시 OS별 변환도 하지 않는다(eol=lf).
+* text=auto eol=lf
+
+# Windows 전용 스크립트만 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 바이너리
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.docx binary
+*.pptx binary
+*.jar binary
+*.gz binary
+*.zst binary
+*.parquet binary
+
+# 맨 위 변경 로그 · 목록 표에 팀원이 같은 자리로 줄을 추가해 매번 충돌나는 문서만 union 병합한다.
+# 양쪽 줄을 모두 남기므로 충돌 표시는 안 생기지만, 병합 뒤 버전 · 결정 번호 중복은 사람이 확인한다.
+# 코드 · 설정 파일에는 쓰지 않는다.
+docs/decisions/README.md merge=union
+docs/impl/README.md merge=union
+infra/clickhouse/README.md merge=union

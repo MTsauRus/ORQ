@@ -1,0 +1,4 @@
+# OPS-806 · 수집 대상(file_sd). 프로필 = 이 폴더 이름(OHT_OBS_TARGETS). 대상이 없는 작업은 [] 로 둔다(파일은 항상 있어야 한다).
+# 제품 에이전트는 별칭 oht-fluentbit 로 긁는다(관측 에이전트 서비스 이름 agent 와 겹치지 않게).
+# 프로필 dist-1host: 분산 배치를 한 노트북에 겹쳐 올린 S+Q+D(compose.dist.yml --profile app kafka clickhouse, -p oht-dist). Fluent Bit 은 발생 노트북이 긁는다.
+[]

@@ -1,0 +1,2331 @@
+# v1.20 · 2026-11-16 · 유호준 작업 / Claude Code(claude-opus-5-5) · YHJ_DSH-501-no-final · 집계(stats) · /logs/summary · /logs/noise는 FINAL · 같은 줄 묶기 없이 물리 행을 그대로 센다(결정 0055, 0045 · 0050 대체) — 503 STATS_CONFLICT 없앰. /logs 목록은 FINAL 없이 같은 줄 1건. 경로 · 응답 필드 변경 없음
+# v1.19 · 2026-11-12 · 유호준 작업 / Claude Code(claude-opus-5-5) · YHJ_DSH-530 · GET /api/v1/live/stream?snapshot=true(첫 메시지 Snapshot) · 실시간이 꺼진 인스턴스는 스트림도 503 · 연결 상한 기본 1,000, GET /api/v1/live/poll(FIX-1111, SSE가 막힐 때 화면이 쓰는 1초 폴링), POST /logs/search · /failures/search 1초 캐시(결정 0052 · 0053). 기존 응답 형식 변경 없음
+# v1.18 · 2026-11-11 · 김경민 · KKM_DSH-527 · GET /api/v1/devices/{deviceId}/parts(기기 한 대 부품 상태 6개 — 알람 코드 → 부품) 추가 (dev 병합으로 v1.17 → v1.18 번호만 조정 — v1.16 · v1.17은 DSH-525)
+# v1.17 · 2026-11-11 · 서민경 · SMK_DSH-525-api · 집계 설명을 FINAL 없는 방식으로 갱신(결정 0045) — 같은 줄의 사본은 한 번만 세고, 사본 내용이 다르면 503 STATS_CONFLICT. 경로 · 응답 필드 변경 없음
+# v1.16 · 2026-11-11 · 서민경 · SMK_DSH-525-api · POST /api/v1/logs/search/stats · /failures/search/stats(검색 조건 그대로의 정확한 전체 · 장비별 · 시간대별 · 실패 사유별 건수) 추가. 기존 API 변경 없음
+# v1.15 · 2026-11-03 · 서민경 · SMK_FIX-1103-dsh505-device-judge · 장비 상태에 liveFallback 추가 — 실시간 수신이 저장보다 늦거나 읽을 수 없으면 저장 기준 판정(MR !86 리뷰)
+# v1.14 · 2026-11-03 · 김경민 · KKM_DSH-505 · GET /api/v1/devices · /api/v1/devices/summary(장비 목록 · 상태) 추가
+# v1.13 · 2026-11-02 · 김경민 · KKM_DSH-516 · 실시간 위치 설명에 계약 v0.3 초안 D1 · D3 · D4(go 정리 · 허가 뒤 옛 대기 · 보내지 않는 줄) 반영. 경로 · 필드 변경 없음
+# v1.12 · 2026-11-02 · 김경민 · KKM_DSH-516 · GET /api/v1/live/snapshot · /api/v1/live/stream(실시간 위치 Snapshot · SSE Delta, 계약 v0.2 잠정) 추가
+# v1.11 · 2026-10-30 · 유호준 · YHJ_DOCS-1030-throughput-summary · 정상 전용 GET·SSE, 후보/FINAL, LB 구현 설명과 예시 동기화. API 구조 변경 없음
+# v1.10 · 2026-10-29 · 유호준 · YHJ_STO-403 · 정상/실패 검색·원문복원 상세·legacy 호환 계약
+# v1.9 · 2026-10-28 · 서민경 · SMK_DSH-514 · GET /api/v1/map(레일 맵 RailMap) 추가
+# v1.8 · 2026-10-27 · 유호준 · YHJ_DSH-512 · 최신 dev·조회 공통 계약 위 SSE 통합
+# 현재 Spring 수집·조회 API의 도구용 계약. docs/api-spec.html과 같은 변경에서 갱신한다.
+# Swagger UI가 /openapi.yaml로 읽는 단일 원본. docs/에 복사본을 만들지 않는다.
+openapi: 3.1.0
+info:
+  title: OHT Log Collector API
+  version: 1.18.0
+  description: |
+    현재 구현된 수집·정상/실패 검색·상세·기존 GET 목록/건수·SSE 계약. 문서 버전과 URL의 v1은 별개다.
+    사람이 읽는 설명은 저장소 docs/api-spec.html, 연동 절차는 docs/api/integration.md를 참고한다.
+    검색은 data의 문자열 값 대상이며 raw·키 이름·숫자는 제외한다. 숫자는 별도 JSON 조건으로 찾는다.
+    native JSON·검색 인덱스·개별 상세는 STO-403 MR !51로 dev에 병합했다. 기존 GET 통계와 SSE는 정상 테이블만 대상이다.
+    추이·7일 데이터 규모·동시 검색은 후속이다. SSE는 DB를 2초마다 확인하는 개발용 구현이다.
+    현재 Spring에는 인증·권한 검사가 구현되어 있지 않다. 운영 인증 계약은 미정이다.
+    서버 역할 all은 모든 업무 API, ingest는 수집 POST, api는 조회 GET과 검색 POST를 제공한다.
+    store 단독 역할은 업무 API를 제공하지 않는다.
+    레일 맵(GET /api/v1/map)은 api·all 역할에서 서버 설정 경로의 맵 파일을 변환해 준다(DSH-514). 맵 내용은 대외비다.
+    이 명세는 Spring 직접 접속 기준이다. LB의 오류 형식은 docs/api-spec.html#lb를 따른다.
+servers:
+  - url: /
+    description: Swagger UI를 연 현재 Spring 서버 (루트 context path 기준)
+security: []
+tags:
+  - name: Ingest
+    description: Fluent Bit 로그 수집
+  - name: Query
+    description: ClickHouse 논리 행 조회
+  - name: Map
+    description: 레일 맵(2D·3D 공통 모델)
+  - name: Devices
+    description: 장비 목록 · 상태(DSH-505) — 수신은 실시간 Kafka 소비, 저장 · 오류는 DB 최근 창
+  - name: Live
+    description: 실시간 OHT 위치(DSH-516) — Kafka를 저장 그룹과 별개로 읽어 정규화 이벤트를 Snapshot · SSE로 준다. 계약은 잠정 v0.2
+paths:
+  /api/v1/logs:
+    post:
+      tags: [Ingest]
+      operationId: ingestLogs
+      summary: NDJSON 로그 배치 수집
+      description: |
+        한 줄에 Envelope 객체 하나를 보낸다. JSON 배열이 아니며 빈 줄은 무시한다.
+        기본 상한은 전송 본문과 gzip 해제 후 각각 8 MiB, raw 한 줄의 UTF-8 크기 256 KiB다. 설정으로 바뀔 수 있다.
+        동시 요청·처리 중 본문 상한을 넘으면 Kafka 발행 전에 503 INGEST_BUSY로 거절한다.
+        모든 봉투를 검증한 뒤 Kafka에 발행한다. 봉투 오류는 전체 요청을 거절한다.
+        raw 내용의 파싱 오류는 요청 거절 사유가 아니며 INVALID 로그로 보관한다.
+        200은 모든 Kafka ACK 수신을 뜻하며 ClickHouse 저장·조회 가능을 보장하지 않는다.
+        503이나 응답 유실 때 일부 발행이 완료되었을 수 있다.
+        재전송할 때 device_id, source, offset을 유지한다.
+      parameters:
+        - name: Content-Encoding
+          in: header
+          required: false
+          description: 생략·빈 값·identity 또는 gzip·x-gzip. 대소문자는 구분하지 않으며 여러 인코딩 나열은 거절한다.
+          schema:
+            type: string
+          example: identity
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
+              description: 각 비어 있지 않은 줄은 components/schemas/Envelope를 따른다.
+            x-ndjson-item-schema:
+              $ref: '#/components/schemas/Envelope'
+            example: |
+              {"device_id":"OHT-DEMO","source":"/logs/OHT-DEMO/SideLogger/SIDEA_20300101_00.jsonl","offset":0,"collected_at":"2030-01-01T00:00:01Z","raw":"{\"time\":\"2030-01-01T00:00:00Z\",\"lvl\":\"INFO\",\"grp\":\"SYNTHETIC\",\"ev\":\"SAMPLE\",\"data\":{\"seq\":300}}"}
+      responses:
+        '200':
+          description: 모든 로그의 Kafka 발행 확인 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestResponse'
+              example: {accepted: 1}
+        '400':
+          description: INVALID_ENVELOPE, EMPTY_BODY 또는 MALFORMED_ENCODING. Kafka 발행 전 전체 요청 거절.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                invalidEnvelope:
+                  value: {error: INVALID_ENVELOPE, message: 'line 1: offset must be a non-negative integer'}
+                malformedEncoding:
+                  value: {error: MALFORMED_ENCODING, message: body is not a valid gzip stream}
+                emptyBody:
+                  value: {error: EMPTY_BODY, message: request has no envelope lines}
+        '413':
+          description: BODY_TOO_LARGE, INFLATED_TOO_LARGE 또는 RAW_TOO_LARGE. 전송·gzip 해제 후·raw 크기 상한 초과.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                bodyTooLarge:
+                  value: {error: BODY_TOO_LARGE, message: request body exceeds 8388608 bytes}
+                inflatedTooLarge:
+                  value: {error: INFLATED_TOO_LARGE, message: decompressed body exceeds 8388608 bytes}
+                rawTooLarge:
+                  value: {error: RAW_TOO_LARGE, message: 'line 1: raw exceeds 262144 bytes'}
+        '415':
+          description: UNSUPPORTED_MEDIA_TYPE 또는 UNSUPPORTED_ENCODING.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                mediaType:
+                  value: {error: UNSUPPORTED_MEDIA_TYPE, message: Content-Type is not supported for this endpoint}
+                encoding:
+                  value: {error: UNSUPPORTED_ENCODING, message: Content-Encoding must be identity or gzip}
+        '503':
+          description: INGEST_BUSY는 Kafka 발행 전 거절. KAFKA_UNAVAILABLE은 일부 발행 완료 가능. 같은 identity로 재전송.
+          headers:
+            Retry-After:
+              description: 재시도 대기 시간(초). INGEST_BUSY는 2, KAFKA_UNAVAILABLE은 5.
+              schema:
+                type: integer
+                enum: [2, 5]
+              example: 5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                kafkaUnavailable:
+                  value: {error: KAFKA_UNAVAILABLE, message: Kafka publish failed}
+                ingestBusy:
+                  value: {error: INGEST_BUSY, message: ingest concurrent request limit reached}
+    get:
+      tags: [Query]
+      operationId: listLogs
+      summary: 전체 또는 특정 장비의 기간별 정상 로그 목록
+      description: |
+        UTC [from, to), from < to, 최대 24시간. 정상 logs_v2를 FINAL 없이 읽고 같은 줄(device_id, source, offset)은 1건만 반환한다(결정 0055). log_failures는 제외한다.
+        deviceId 생략·빈 값은 전체 장비다. 응답 deviceId는 null이다.
+        eventTime, deviceId, source, offset 오름차순이며 커서는 없다. count는 반환 행 수다.
+        최신순 커서 조회는 POST /api/v1/logs/search를 사용한다.
+        정상 테이블의 기간 전체 건수는 summary에서 조회한다. 두 요청은 같은 시점의 스냅샷이 아니다.
+        현재 시각 조건은 DB 조회 시 밀리초로 변환된다. 클라이언트도 밀리초 정밀도로 지정한다.
+        BUF-304: noise로 반복·주기 로그(노이즈)를 거른다. 생략하면 include(전부, 기존 동작).
+        exclude면 노이즈가 아닌 줄 중 앞에서 limit개다. 행마다 noiseClass가 붙는다.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - name: limit
+          in: query
+          required: false
+          description: 최대 반환 행 수. 생략 또는 빈 값이면 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - $ref: '#/components/parameters/Noise'
+      responses:
+        '200':
+          description: 로그 목록. 결과가 없으면 count 0, items 빈 배열.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogPage'
+              examples:
+                empty:
+                  value:
+                    deviceId: OHT-DEMO
+                    from: '2030-01-01T00:00:00Z'
+                    to: '2030-01-01T01:00:00Z'
+                    limit: 100
+                    noise: include
+                    count: 0
+                    items: []
+                oneLog:
+                  value:
+                    deviceId: OHT-DEMO
+                    from: '2030-01-01T00:00:00Z'
+                    to: '2030-01-01T01:00:00Z'
+                    limit: 100
+                    noise: include
+                    count: 1
+                    items:
+                      - deviceId: OHT-DEMO
+                        source: SIDEB-DEMO/SideLogger/SIDEA_20300101_00.jsonl
+                        offset: 0
+                        logFamily: SideLogger
+                        logType: SIDEA
+                        eventTime: '2030-01-01T00:00:00Z'
+                        eventTimeSource: raw
+                        level: INFO
+                        eventGroup: SYNTHETIC
+                        eventName: SAMPLE
+                        parseStatus: VALID
+                        parseError: ''
+                        collectedAt: '2030-01-01T00:00:01.123456Z'
+                        storedAt: '2030-01-01T00:00:02Z'
+                        dataJson:
+                          seq: 300
+                          carrier_id: CARRIER-0300
+                          core_heat: 33
+                          nested: {values: [1, text, true, null]}
+                        raw: '{"time":"2030-01-01T00:00:00Z","lvl":"INFO","grp":"SYNTHETIC","ev":"SAMPLE","data":{"seq":300,"carrier_id":"CARRIER-0300","core_heat":33,"nested":{"values":[1,"text",true,null]}}}'
+                        noiseClass: none
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/summary:
+    get:
+      tags: [Query]
+      operationId: summarizeLogs
+      summary: 전체 또는 특정 장비의 기간 정상 로그 건수
+      description: |
+        UTC [from, to), from < to, 최대 24시간. 정상 logs_v2의 물리 행을 FINAL 없이 그대로 센다(결정 0055 — 병합 전 사본은 사본 수만큼). 실패 테이블은 합산하지 않는다.
+        deviceId 생략·빈 값은 전체 장비다. 응답 deviceId는 null이다.
+        limit 없이 기간 전체 건수를 반환한다. 존재하지 않는 상태의 키는 생략한다.
+        BUF-304: byNoiseClass(none · periodic · repeat 세 키, 합 = total)와 규칙 버전 noiseRules를 함께 준다.
+        total은 노이즈를 포함한 정상 테이블 기간 전부다. INVALID·변환 실패는 별도 실패 검색으로 확인한다.
+        현재 시각 조건은 DB 조회 시 밀리초로 변환된다.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 정상 테이블 기간 건수와 parseStatus별 건수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSummary'
+              examples:
+                found:
+                  value:
+                    deviceId: OHT-DEMO
+                    from: '2030-01-01T00:00:00Z'
+                    to: '2030-01-01T01:00:00Z'
+                    total: 12
+                    byParseStatus: {VALID: 12}
+                    noiseRules: noise-v1
+                    byNoiseClass: {none: 3, periodic: 8, repeat: 1}
+                    byLevel: {INFO: 9, WARN: 2, ERROR: 1}
+                empty:
+                  value:
+                    deviceId: OHT-DEMO
+                    from: '2030-01-01T00:00:00Z'
+                    to: '2030-01-01T01:00:00Z'
+                    total: 0
+                    byParseStatus: {}
+                    noiseRules: noise-v1
+                    byNoiseClass: {none: 0, periodic: 0, repeat: 0}
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/noise:
+    get:
+      tags: [Query]
+      operationId: summarizeNoise
+      summary: 숨기는 줄(반복·주기 로그)의 종류별 요약 · BUF-304
+      description: |
+        summary와 같은 deviceId · from · to. 노이즈(periodic · repeat) 줄을 분류 × grp/ev × 레벨로 묶어
+        건수 · 원문 바이트 · 처음/마지막 시각을 준다. 반복 대기 규칙이 있는 종류는 대기 구간 수와 가장 긴 구간을 더한다
+        (같은 장비 · 같은 data.node, 줄 간격 1초 이하가 한 구간). 건수는 물리 행을 그대로 센다(결정 0055). 정상 테이블만 대상이며 실패 테이블은 제외한다. 저장된 행은 바꾸지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 숨기는 줄 요약
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoiseSummary'
+              examples:
+                found:
+                  value:
+                    deviceId: OHT-DEMO
+                    from: '2030-01-01T00:00:00Z'
+                    to: '2030-01-01T01:00:00Z'
+                    noiseRules: noise-v1
+                    total: 12
+                    hidden: 9
+                    groups:
+                      - {noiseClass: periodic, eventGroup: MOT, eventName: RUN_SAMPLE, level: DEBUG, count: 8, rawBytes: 4400,
+                         firstEventTime: '2030-01-01T00:00:00.100Z', lastEventTime: '2030-01-01T00:00:01.080Z', episodes: null, longestEpisodeMs: null}
+                      - {noiseClass: repeat, eventGroup: MOT, eventName: GATE_CHECK, level: WARN, count: 1, rawBytes: 180,
+                         firstEventTime: '2030-01-01T00:00:00.500Z', lastEventTime: '2030-01-01T00:00:00.500Z', episodes: 1, longestEpisodeMs: 0}
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/search:
+    post:
+      tags:
+      - Query
+      operationId: searchLogs
+      summary: 정상 로그의 기간·내용·JSON 값 검색
+      description: |
+        UTC [from,to), 기본 최근 하루·최대 7일, 밀리초 정밀도. JSON 문자열 값만 escaped LIKE로 검색한다.
+        장비 미선택·1~2자·흔한 문자열도 허용한다. 정상 테이블의 물리 후보를 최대 128개씩 찾고 identity별 FINAL로
+        원래 조건·4필드 범위를 재검증한다. 부족하면 다음 범위를 이어 읽어 limit+1행으로 커서를 판별한다.
+        반환 행은 FINAL 검증 결과만 사용하며 부분 범위의 빈 결과를 전체 빈 결과로 바꾸지 않는다.
+        목록에는 raw/data를 읽지 않는다. limit는 반환 상한이며 읽은 행 수나 성능 보장이 아니다.
+        기본 조회 10초·2스레드·재시도 3회·256MiB, 결과와 누적 응답 8MiB·검색 동시 4개다.
+        다음 페이지는 같은 기간·필터를 유지한다. 동시 수집·재해석 중 고정 스냅샷은 보장하지 않는다. 상세는 /logs/detail을 사용한다.
+        DSH-530: 같은 조건(정규화 — 배열은 정렬 · 중복 제거, 빠진 값은 기본값, to를 안 주면 지금을 초 단위로 내림, 커서 페이지는 to 제외)의
+        성공 응답을 1초 동안 다시 쓴다(결정 0053). 같은 1초 안의 같은 요청은 한 번만 조회하고, 캐시 적중은 검색 동시 4개 한도를 쓰지 않는다.
+        실패(503 포함)는 캐시하지 않는다. 그래서 새 로그가 최대 1초 늦게 보일 수 있다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentedLogSearchRequest'
+            examples:
+              globalPeriod:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  limit: 50
+              textAndTemperature:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  device_ids:
+                  - OHT-DEMO
+                  text: synthetic normal
+                  data:
+                  - path: core_heat
+                    op: '>='
+                    value: 33
+                  limit: 50
+              carrierPrefix:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  carrier_id:
+                    value: C_DEMO
+                    match: prefix
+                  only_errors: true
+      responses:
+        '200':
+          description: 요약목록. raw/data 없음. 빈 결과 rows=[], 마지막 next_cursor=null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentedLogSearchPage'
+              example:
+                rows: []
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '415':
+          description: application/json이 아닌 요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: UNSUPPORTED_MEDIA_TYPE
+                message: Content-Type is not supported for this endpoint
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/failures/search:
+    post:
+      tags:
+      - Query
+      operationId: searchFailedLogs
+      summary: 별도 적재 실패 로그의 기간·내용·JSON 값 검색
+      description: log_failures의 원문 보존 실패행을 조회한다. 정상 검색과 같은 필터·시간·cursor 계약. storage_status=failed와 failure_reason을
+        반환한다. 형식VALID여도 저장형식 변환실패일수있다. raw검색은지원하지않는다. 과거실패와이후정상행이동시에남을수있어 두목록의합을전체유일건수로계산하지않는다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentedLogSearchRequest'
+            examples:
+              globalPeriod:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  limit: 50
+              textAndTemperature:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  device_ids:
+                  - OHT-DEMO
+                  text: synthetic normal
+                  data:
+                  - path: core_heat
+                    op: '>='
+                    value: 33
+                  limit: 50
+              carrierPrefix:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  carrier_id:
+                    value: C_DEMO
+                    match: prefix
+                  only_errors: true
+      responses:
+        '200':
+          description: 요약목록. raw/data 없음. 빈 결과 rows=[], 마지막 next_cursor=null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentedLogSearchPage'
+              example:
+                rows: []
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '415':
+          description: application/json이 아닌 요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: UNSUPPORTED_MEDIA_TYPE
+                message: Content-Type is not supported for this endpoint
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/search/stats:
+    post:
+      tags:
+      - Query
+      operationId: statsLogs
+      summary: 정상 로그 검색 조건 그대로의 정확한 건수(DSH-525)
+      description: |
+        POST /api/v1/logs/search와 같은 조건 · 같은 WHERE로 센다. FINAL 없이 물리 행을 그대로 센다(결정 0055, 0045 대체) — 병합 전 같은 줄의 사본(재소비 · 재전송)이 남아 있으면 사본 수만큼 세므로 목록(같은 줄 1건)보다 클 수 있다. 사본은 병합이 곧 접는다.
+        한 번의 GROUPING SETS 쿼리라 전체 = 장비별 합 = 시간대별 합이다. 근사값으로 대신하지 않는다.
+        errors는 is_error=1(ERROR · FATAL) 건수다.
+        computed_at은 집계를 실행한 서버 시각이며 스냅샷이 아니다(그 뒤 적재 · 재해석은 다음 요청에 반영).
+        동시 실행 상한 2(목록 검색과 별도). 쿼리 한도는 목록 검색과 같다(시간 query-timeout · 메모리 · 스레드).
+        최대 기간 7일은 검색 계약과 같으며 목표 규모(SSD) 측정 뒤 조정할 수 있다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogStatsRequest'
+            example:
+              from: '2030-01-01T00:00:00Z'
+              to: '2030-01-01T01:00:00Z'
+              device_ids:
+              - OHT-DEMO
+              noise: exclude
+              bucket: auto
+      responses:
+        '200':
+          description: 정확한 건수. buckets는 [from, to)를 빈틈없이 덮고(0건 칸 포함, 첫 · 끝 칸은 잘림), devices는 오류 많은 순 → 건수 → 장비 ID 순서.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogStats'
+              example:
+                from: '2030-01-01T00:00:00Z'
+                to: '2030-01-01T00:02:00Z'
+                computed_at: '2030-01-01T00:05:00.000Z'
+                bucket_ms: 60000
+                total: 3
+                errors: 1
+                devices:
+                - device_id: OHT-DEMO
+                  total: 3
+                  errors: 1
+                  last_error_at: '2030-01-01T00:42:10.120Z'
+                buckets:
+                - start: '2030-01-01T00:00:00Z'
+                  end: '2030-01-01T00:01:00Z'
+                  total: 1
+                  errors: 0
+                - start: '2030-01-01T00:01:00Z'
+                  end: '2030-01-01T00:02:00Z'
+                  total: 2
+                  errors: 1
+        '400':
+          description: INVALID_QUERY. 검색과 같은 입력 규칙 위반, cursor · limit 같은 목록 전용 필드, bucket 값 오류, 시간대 칸 200개 초과.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: INVALID_QUERY, message: stats window has more than 200 buckets; use a larger bucket}
+        '503':
+          description: STATS_MEMORY_LIMIT(메모리 한도 초과) · STATS_BUSY(동시 실행 상한, Retry-After 2) · STORE_UNAVAILABLE(그 밖의 DB 실패 · 합계 불일치).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: STATS_BUSY, message: stats concurrency limit reached}
+        '504':
+          description: STATS_TIMEOUT. 쿼리 시간 한도 초과. 기간이나 장비를 좁혀 다시 요청.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: STATS_TIMEOUT, message: stats query exceeded the time limit; narrow the window or devices}
+  /api/v1/logs/failures/search/stats:
+    post:
+      tags:
+      - Query
+      operationId: statsFailedLogs
+      summary: 적재 실패 로그 검색 조건 그대로의 정확한 건수(DSH-525)
+      description: |
+        POST /api/v1/logs/failures/search와 같은 조건 · 같은 WHERE로 센다. FINAL 없이 물리 행을 그대로 센다(결정 0055, 0045 대체) — 병합 전 같은 줄의 사본이 남아 있으면 사본 수만큼 센다.
+        한 번의 GROUPING SETS 쿼리라 전체 = 장비별 합 = 시간대별 합 = 실패 사유별 합이다. 근사값으로 대신하지 않는다.
+        실패 줄의 레벨은 해석에 실패한 값이라 errors(오류 수)를 내지 않는다.
+        computed_at은 집계를 실행한 서버 시각이며 스냅샷이 아니다(그 뒤 적재 · 재해석은 다음 요청에 반영).
+        동시 실행 상한 2(목록 검색과 별도). 쿼리 한도는 목록 검색과 같다(시간 query-timeout · 메모리 · 스레드).
+        최대 기간 7일은 검색 계약과 같으며 목표 규모(SSD) 측정 뒤 조정할 수 있다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogStatsRequest'
+            example:
+              from: '2030-01-01T00:00:00Z'
+              to: '2030-01-01T01:00:00Z'
+              device_ids:
+              - OHT-DEMO
+              noise: exclude
+              bucket: auto
+      responses:
+        '200':
+          description: 정확한 건수. buckets는 [from, to)를 빈틈없이 덮고(0건 칸 포함, 첫 · 끝 칸은 잘림), devices는 건수 순서.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogStats'
+              example:
+                from: '2030-01-01T00:00:00Z'
+                to: '2030-01-01T00:02:00Z'
+                computed_at: '2030-01-01T00:05:00.000Z'
+                bucket_ms: 60000
+                total: 3
+                devices:
+                - device_id: OHT-DEMO
+                  total: 3
+                buckets:
+                - start: '2030-01-01T00:00:00Z'
+                  end: '2030-01-01T00:01:00Z'
+                  total: 1
+                - start: '2030-01-01T00:01:00Z'
+                  end: '2030-01-01T00:02:00Z'
+                  total: 2
+                reasons:
+                - failure_reason: INVALID_FIELD
+                  total: 3
+        '400':
+          description: INVALID_QUERY. 검색과 같은 입력 규칙 위반, cursor · limit 같은 목록 전용 필드, bucket 값 오류, 시간대 칸 200개 초과.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: INVALID_QUERY, message: stats window has more than 200 buckets; use a larger bucket}
+        '503':
+          description: STATS_MEMORY_LIMIT(메모리 한도 초과) · STATS_BUSY(동시 실행 상한, Retry-After 2) · STORE_UNAVAILABLE(그 밖의 DB 실패 · 합계 불일치).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: STATS_BUSY, message: stats concurrency limit reached}
+        '504':
+          description: STATS_TIMEOUT. 쿼리 시간 한도 초과. 기간이나 장비를 좁혀 다시 요청.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: STATS_TIMEOUT, message: stats query exceeded the time limit; narrow the window or devices}
+  /api/v1/logs/detail:
+    get:
+      tags:
+      - Query
+      operationId: getLogDetail
+      summary: 정상·실패 로그 한 행의 JSON·원문 상세
+      description: identity로찾는다. storage_status를지정하면해당테이블에서선택하며 화면은항상선택행의값을보낸다. 생략하면양쪽에서최근stored_at행선택. 정상raw는저장하지않고복원,
+        실패raw는보존원문. data는승격9개키제외객체/null.
+      parameters:
+      - name: device_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/DeviceId'
+        example: OHT-DEMO
+      - name: source
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        description: 목록의루트제거경로를URL인코딩해전달
+      - name: offset
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Offset'
+      - name: storage_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - stored
+          - failed
+      responses:
+        '200':
+          description: 선택행상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentedLogDetail'
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '404':
+          description: 지정한identity/테이블에행없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: LOG_NOT_FOUND
+                message: no stored log at this identity
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/search/legacy:
+    post:
+      tags:
+      - Query
+      operationId: searchLogsLegacy
+      summary: 이전 camelCase 검색·불투명 커서 호환 경로
+      description: '모든 조건은 AND다. 각 deviceIds/logTypes/levels 배열 내부만 OR다.
+
+        UTC [from, to), 기본 최근 하루, 최대 7일. 시각 정밀도는 밀리초까지다.
+
+        data의 중첩 객체·배열을 포함한 문자열 값만 이어 붙여 검색한다.
+
+        raw, 키 이름, 숫자, 불리언은 text 검색에서 제외하며 대소문자를 구분한다.
+
+        tokens는 Unicode 문자·숫자·밑줄로 나눈 모든 토큰을 포함해야 한다. 어간 분석·관련도 정렬은 없다.
+
+        contains는 이어 붙인 문자열의 리터럴 부분 일치이며 장비 지정·최대 24시간이 필요하다. 정규식은 미지원.
+
+        eventTime, deviceId, source, offset 내림차순. FINAL 중복 제거 뒤 조건을 적용한다.
+
+        nextCursor가 있으면 같은 조건·limit과 응답의 from/to를 다음 본문에 복사한다.
+
+        count는 이번 페이지 길이다. 고정 스냅샷은 아니므로 늦은 적재·재파싱 중 페이지 결과는 달라질 수 있다.
+
+        이전 tokens/contains 의미를 유지하며 search_text를 사용한다. 새 화면은 snake_case /search를 사용한다. 최대 7일 허용은 검색 성능 보장이 아니다.
+
+        검색/SSE 쿼리는 인스턴스당 동시 4개, 기본 쿼리 시간 10초, 메모리 256 MiB, 결과 8 MiB 상한이다.
+
+        '
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogSearchRequest'
+            examples:
+              globalPeriod:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  limit: 100
+              textAndTemperature:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  text: synthetic normal
+                  dataConditions:
+                  - path: core_heat
+                    op: gte
+                    value: 33
+                  limit: 3
+              deviceSubstring:
+                value:
+                  from: '2030-01-01T00:00:00Z'
+                  to: '2030-01-02T00:00:00Z'
+                  deviceIds:
+                  - BULK-1M-20261026-0000
+                  textMode: contains
+                  text: normal operation
+                  limit: 3
+      responses:
+        '200':
+          description: 최신순 검색 결과. 마지막 페이지는 nextCursor null. raw도 반환하지만 text 검색 대상은 아니다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSearchPage'
+              example:
+                from: '2030-01-01T00:00:00Z'
+                to: '2030-01-02T00:00:00Z'
+                limit: 100
+                count: 0
+                items: []
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '415':
+          description: application/json이 아닌 요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error: UNSUPPORTED_MEDIA_TYPE
+                message: Content-Type is not supported for this endpoint
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/logs/stream:
+    get:
+      tags: [Query]
+      operationId: streamLogs
+      summary: 전체 또는 특정 장비의 정상 저장 로그 SSE 구독
+      description: |
+        단방향 live tail. 정상 logs_v2만 대상으로 ClickHouse storedAt 기준 최근 10초를 2초마다 확인한다.
+        raw는 shape·native JSON에서 복원한 문자열, dataJson은 원래 data 전체 객체/null이다. 실패 로그는 별도 검색한다.
+        ready, log, resync_required, stream_error 이름의 이벤트와 heartbeat 주석을 보낸다.
+        연결 시 최근 10초도 보낼 수 있다. 클라이언트는 deviceId/source/offset으로 행을 병합한다.
+        지연 가시성·연결 단절 구간의 무손실 재생은 보장하지 않는다. id 필드와 Last-Event-ID 재개는 미지원.
+        연결당 최근 10초 결과 1,000건 초과 또는 폴링 간격 10초 초과면 resync_required 후 닫는다.
+        이 이벤트와 stream_error 수신 시 EventSource.close() 뒤 기간 검색으로 보충하고 재연결한다.
+        인스턴스당 연결 4개, 연결 시간 30분. 연결 전 입력/용량 오류는 JSON 400/503이다.
+        연결 후 DB 오류는 HTTP 상태를 바꿀 수 없으므로 stream_error로 알리고 닫는다.
+        Swagger에서 장시간 연결을 확인하기보다 curl.exe -N 또는 EventSource로 소비한다.
+        현재 LB에 검색/SSE 라우팅과 stream 응답 버퍼·캐시 해제가 구현됐다. 현장 인증·다중 인스턴스 운영 검증은 후속이다.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: 미지원. 비어 있지 않은 값을 보내면 400. 재연결 보충은 기간 검색을 사용한다.
+          schema: {type: string}
+      responses:
+        '200':
+          description: 저장 로그 스트림. 각 log의 data는 StoredLog JSON 객체다.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'no-cache, no-transform'}
+            X-Accel-Buffering:
+              schema: {type: string, const: 'no'}
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |
+                event:ready
+                retry:3000
+                data:{"connectedAt":"2030-01-01T00:00:10Z","replayFrom":"2030-01-01T00:00:00Z","pollIntervalMillis":2000,"durableResume":false}
+
+                :heartbeat
+
+                event:resync_required
+                data:{"reason":"too_many_recent_logs","action":"query_history_and_reconnect"}
+
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/live/snapshot:
+    get:
+      tags: [Live]
+      operationId: getLiveSnapshot
+      summary: 실시간 위치 처음 상태(Snapshot)
+      description: |
+        DSH-516. 모든 차량의 "처음 상태"를 한 번에 준다(계약 v0.2 §3). streamSeq는 이 Snapshot에 반영된 마지막 Delta 번호다 —
+        클라이언트는 스트림을 먼저 열어 Delta를 쌓아 두고, Snapshot을 받은 뒤 streamSeq+1부터 이어 붙인다.
+        차량마다 events에는 상태를 다시 세우는 데 필요한 최근 이벤트만 넣는다(마지막 status, 그 뒤 위치 관측, 열린 pass-wait,
+        아직 지나지 않은 분기의 go(최근 8건 · 5분), 마지막 path(5분)). 전체 이력이 아니다. 발생 시각 · seq 순.
+        go는 차량이 그 노드에서 나갈 때만 지운다(through.fromNode, 또는 남은 거리가 링크 길이 안인 링크 위 상태 송신 — 계약 v0.3 초안 D1).
+        캐시하지 않는다(Cache-Control no-store). 2 KiB를 넘으면 gzip. 연결 · 재동기화 때만 부른다.
+        같은 streamId 안에서는 차량을 빼지 않는다(오래 소식 없는 차량은 events가 비고 lastEventTime으로 무수신 판단).
+        DSH-530부터 화면은 스트림 첫 메시지(GET /live/stream?snapshot=true)로 같은 내용을 받으므로 이 경로는 옛 서버 호환 · 폴링(/live/poll) 시작에 쓴다.
+      responses:
+        '200':
+          description: Snapshot. 값은 지어낸 것.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveSnapshot'
+              example:
+                type: snapshot
+                streamId: live-7f3c9a2e-20261102T060000Z
+                streamSeq: 18452
+                serverTime: 1793340139500
+                vehicles:
+                  - deviceId: OHT-0001
+                    seq: 9921
+                    lastEventTime: 1793340139380
+                    events:
+                      - {eventId: "OHT-0001|run-a/OHT-0001/SideLogger/SIDEB_20261102_06.jsonl|1048576", deviceId: OHT-0001, seq: 9905, eventTime: 1793340137210, source: SIDEB, kind: go, fromNode: 1201, toNode: 1305, stopNode: null}
+                      - {eventId: "OHT-0001|run-a/OHT-0001/SideLogger/SIDEA_20261102_06.jsonl|1049102", deviceId: OHT-0001, seq: 9918, eventTime: 1793340139100, source: SIDEA, kind: status, curNode: 1188, nextNode: 1201, remainMm: 812, speedMmS: 2950, destNode: 1420}
+                      - {eventId: "OHT-0001|run-a/OHT-0001/SideLogger/SIDEA_20261102_06.jsonl|1049230", deviceId: OHT-0001, seq: 9920, eventTime: 1793340139300, source: SIDEA, kind: pass-wait, linkId: 3301, node: 1201, by: zcu, holder: OHT-0042, zcu: Z12}
+        '503':
+          description: |
+            LIVE_WARMING_UP(+Retry-After) — 서버가 막 시작해 Kafka에서 최근 상태를 다시 세우는 중.
+            LIVE_UNAVAILABLE — Kafka 소비가 멈췄거나 이 인스턴스에서 꺼짐(oht.live.enabled=false). LIVE_BUSY(+Retry-After) — 동시 Snapshot 한도 초과.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: LIVE_WARMING_UP, message: live state is being rebuilt from Kafka; retry shortly}
+  /api/v1/live/stream:
+    get:
+      tags: [Live]
+      operationId: streamLive
+      summary: 실시간 위치 Delta 스트림(SSE)
+      description: |
+        DSH-516. 연결 뒤에 생긴 이벤트를 200 ms 묶음(delta)으로 보낸다(계약 v0.2 §4). 과거 재전송은 없다 — 이어 받기는 Snapshot으로 한다.
+        SSE 이벤트 이름은 메시지 type과 같다: delta · heartbeat · resync-required. id 필드 · 주석 하트비트 · retry는 보내지 않는다.
+        streamSeq는 streamId마다 Delta 하나에 +1, 모든 연결이 같은 번호를 본다. 차량별 seq는 streamId마다 1부터, 서버가 걸러서 보내는 이벤트 기준.
+        heartbeat(2 s)의 streamSeq는 이 연결의 큐에 넣은 마지막 Delta 번호다. 데이터가 없는 200 ms에는 delta를 보내지 않는다.
+        위치와 무관한 로그 · at_point 없는 상태 송신은 차량당 2 s에 최대 1건의 kind=heard로 합친다(무수신 판단용).
+        필수 필드가 틀린 위치 로그 · MOT/HALT는 보내지 않는다. 같은 노드 pass-ok 뒤 그보다 이르거나 같은 시각의 pass-wait도 보내지 않는다(계약 v0.3 초안 D3 · D4).
+        느린 클라이언트(연결 큐 256 메시지 초과)는 resync-required 없이 연결을 닫는다 — 클라이언트는 지수 대기 뒤 재연결하고 Snapshot부터 맞춘다.
+        서버 재시작 = 새 streamId · seq 1부터. 재생 중에도 연결은 받되 heartbeat만 보낸다. 인스턴스당 연결 기본 1,000개(OHT_LIVE_MAX_CONNECTIONS).
+        DSH-530 snapshot=true: 첫 메시지가 이벤트 이름 snapshot(본문은 GET /live/snapshot과 같음)이다. 구독 등록과 같은 순간에 만들어 다음 delta는
+        반드시 그 streamSeq+1이고, 같은 연결이라 api가 여러 대(LB 라운드 로빈)여도 어긋나지 않는다. 이때는 재생 중 · 소비 중단 · 꺼짐이면 스트림을 열지 않고
+        Snapshot과 같은 503을 준다. 같은 streamSeq · 1초 안의 Snapshot은 같은 바이트를 다시 쓴다(결정 0052).
+        실시간이 꺼진 인스턴스(oht.live.enabled=false)는 snapshot 쿼리와 상관없이 503 LIVE_UNAVAILABLE.
+      parameters:
+      - name: snapshot
+        in: query
+        required: false
+        description: true면 첫 메시지로 Snapshot을 보낸다(DSH-530). 없거나 false면 예전처럼 첫 메시지가 heartbeat.
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: SSE. 각 data는 메시지 JSON 한 줄.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'no-cache, no-transform'}
+            X-Accel-Buffering:
+              schema: {type: string, const: 'no'}
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |
+                event:heartbeat
+                data:{"type":"heartbeat","streamId":"live-7f3c9a2e-20261102T060000Z","streamSeq":18452,"serverTime":1793340139500}
+
+                event:delta
+                data:{"type":"delta","streamId":"live-7f3c9a2e-20261102T060000Z","streamSeq":18453,"serverTime":1793340139700,"events":[{"eventId":"OHT-0001|run-a/OHT-0001/SideLogger/SIDEA_20261102_06.jsonl|1049380","deviceId":"OHT-0001","seq":9922,"eventTime":1793340139510,"source":"SIDEA","kind":"through","linkId":3301,"fromNode":1188,"toNode":1201}]}
+
+        '503':
+          description: LIVE_BUSY(+Retry-After) — 인스턴스당 연결 한도 초과. LIVE_UNAVAILABLE — 종료 중 · 실시간 꺼짐 · (snapshot=true) 소비 중단. LIVE_WARMING_UP — (snapshot=true) 재생 중.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: LIVE_BUSY, message: live stream connection limit reached}
+  /api/v1/live/poll:
+    get:
+      tags: [Live]
+      operationId: pollLive
+      summary: 실시간 위치 폴링(SSE가 막힐 때)
+      description: |
+        FIX-1111(김경민) · DSH-530. since(직전 응답 serverTime, epoch ms) 뒤에 발행한 이벤트를 준다. 서버에 연결 상태가 없어 api 여러 대에 나눠 보내도 된다.
+        1초 묶음마다 차량별로 상태가 바뀐 status와 마지막 heard만 남겨 한 번 직렬화한다. since가 이어 줄 수 있는 범위(5초) 밖이면 reset=true —
+        화면이 Snapshot부터 다시 받는다. 화면은 SSE만의 실패가 3번 이어질 때만 이 경로를 1초마다 부르고(0.5초 겹쳐 묻고 eventId로 거름), 1분마다 SSE를 다시 시도한다(결정 0052).
+      parameters:
+      - name: since
+        in: query
+        required: false
+        description: 직전 응답의 serverTime(epoch ms). 0이거나 없으면 reset.
+        schema: {type: integer, format: int64, default: 0}
+      responses:
+        '200':
+          description: 'type=poll · streamId · serverTime · reset · events(Delta와 같은 이벤트 모양). no-store.'
+          content:
+            application/json:
+              schema: {type: object}
+              example: {type: poll, streamId: live-7f3c9a2e-20261102T060000Z, serverTime: 1793340140700, reset: false, events: []}
+  /api/v1/map:
+    get:
+      tags: [Map]
+      operationId: getRailMap
+      summary: 레일 맵(노드·링크·베이·설비·포트·ZCU)
+      description: |
+        DSH-514. 서버 설정 oht.map.path(환경 변수 OHT_MAP_PATH)의 맵 파일을 oht.map.format 변환기(기본 smat2022)로
+        RailMap으로 바꿔 준다. 처음 요청 때 변환해 메모리에 두고, 파일 크기·수정 시각이 바뀌면 다시 변환한다. 변환 결과를 디스크에 쓰지 않는다.
+        단위는 mm, 좌표계는 원본 X·Y 평면이다(높이 없음). 노드·링크 id는 로그의 노드·링크 번호와 같다(idRules 참고).
+        원본에 없어 정한 것은 assumptions, 건너뛴 행은 warnings(같은 종류는 건수로)에 있다.
+        응답은 대외비 맵 내용이라 Cache-Control: no-store로 보낸다. 인증은 다른 API와 같이 없다(사내망·루프백 노출 전제).
+      responses:
+        '200':
+          description: RailMap
+          headers:
+            Cache-Control:
+              schema: {type: string, example: no-store}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RailMap'
+        '404':
+          description: MAP_NOT_CONFIGURED. 맵 경로 설정이 없다(맵 기능 꺼짐).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {error: MAP_NOT_CONFIGURED, message: rail map file is not configured (oht.map.path)}
+        '503':
+          description: |
+            MAP_UNAVAILABLE(파일 없음·읽기 실패·oht.map.max-file-bytes 초과) 또는 MAP_INVALID(형식 오류, 메시지는 시트·열·행 번호만).
+            서버 경로와 셀 값은 메시지에 넣지 않는다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                unavailable:
+                  value: {error: MAP_UNAVAILABLE, message: rail map file is not readable}
+                invalid:
+                  value: {error: MAP_INVALID, message: 'Rail row 12: TO_NODE does not match any Address NAME'}
+  /api/v1/devices:
+    get:
+      tags: [Devices]
+      operationId: listDevices
+      summary: 장비 목록 · 상태(전체 한 번에)
+      description: |
+        DSH-505. 로그를 보낸 장비 전부(장비 등록부 없음)의 상태 · 마지막 수신 · 발생 · 저장 시각 · 최근 오류 수.
+        페이지 · 검색 · 정렬은 화면에서 한다(5,000대 약 1 MB). 서버는 결과를 oht.devices.cache-ttl(기본 2초) 동안 다시 쓴다.
+        수신은 실시간 위치 API의 Kafka 소비(봉투 received_at), 저장 · 오류는 DB 최근 창이다 — 저장이 밀려도 장비를 무수신으로 바꾸지 않고
+        storeDelayed만 켠다. 실시간이 꺼진 인스턴스(oht.live.enabled=false)는 receiptSource=store로 수신도 DB에서 읽고
+        저장 워터마크를 기준 시각으로 쓰며, 저장이 storeLagHoldMs 넘게 밀리면 판정을 보류(hold)한다.
+        실시간이 켜져 있어도 실시간 수신이 저장 워터마크보다 silentMs 넘게 늦거나(소비 밀림 · 위치 전용 토픽 복사가 비어 있음)
+        실시간 허브를 읽지 못하면 같은 저장 기준 판정으로 낮추고 liveFallback=true, receiptSource=store로 알린다.
+      responses:
+        '200':
+          description: 장비 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicesResponse'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/devices/summary:
+    get:
+      tags: [Devices]
+      operationId: summarizeDevices
+      summary: 장비 상태 건수(상단 현황용)
+      description: DSH-505. /api/v1/devices와 같은 판정 결과에서 장비 행만 뺀 것. DSH-524부터 관제 상태 건수(health)와 기준값(thresholds)도 담는다.
+      responses:
+        '200':
+          description: 상태별 건수 · 판정
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicesSummary'
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+  /api/v1/devices/{deviceId}/parts:
+    get:
+      tags: [Devices]
+      operationId: getDeviceParts
+      summary: 기기 한 대의 부품 상태 6개(알람 기준)
+      description: |
+        DSH-527. 실시간 허브가 들고 있는 그 기기의 최근 알람(ALM/ALARM 발생 · 해제)을 알람 코드 → 부품 대응표로 나눠 부품마다 판정한다(DB 조회 없음).
+        error = 그 부품 알람이 해제 전, warn = recentAlarmWindowMs 안에 그 부품 알람이 있었고 지금은 해제됨, ok = 수신 중이고 해당 없음.
+        기기 단위로 판정할 수 없으면 reason(hold · silent · inactive · no-live)을 채우고 부품은 모두 unknown — 목록에 없는 기기도 404 가 아니다.
+        판정 시점은 /api/v1/devices 와 같은 캐시(oht.devices.cache-ttl)다.
+        대응표(잠정): 9001 → control, 9002 · 9009 → sensor, 9003 → drive, 9004 · 9008 → hoist, 9005 · 9006 → comm, 9007 → gripper. 표에 없는 코드의 열린 알람은 otherAlarms.
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DeviceId'
+          example: OHT-DEMO
+      responses:
+        '200':
+          description: 부품 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicePartsResponse'
+        '400':
+          description: deviceId 형식이 틀림
+        '503':
+          $ref: '#/components/responses/StoreUnavailable'
+components:
+  parameters:
+    Noise:
+      name: noise
+      in: query
+      required: false
+      description: |
+        BUF-304 노이즈 조건. include(기본, 전부) · exclude(노이즈 빼고) · only(노이즈만). 그 밖의 값은 400.
+        분류 규칙은 서버의 noise-rules.json(응답 noiseRules가 버전)이며 ERROR · FATAL · INVALID는 항상 none이다.
+      schema:
+        type: string
+        enum: [include, exclude, only]
+        default: include
+    DeviceId:
+      name: deviceId
+      in: query
+      required: false
+      description: 생략 또는 빈 값이면 전체 장비. 목록·건수 응답의 deviceId는 null.
+      schema:
+        $ref: '#/components/schemas/DeviceId'
+      example: OHT-DEMO
+    From:
+      name: from
+      in: query
+      required: true
+      description: 시작 포함. UTC 오프셋 0의 ISO 8601. Z 권장. from < to, 기간 최대 24시간.
+      schema:
+        type: string
+        format: date-time
+      example: '2030-01-01T00:00:00Z'
+    To:
+      name: to
+      in: query
+      required: true
+      description: 끝 제외. UTC 오프셋 0의 ISO 8601. Z 권장. from < to, 기간 최대 24시간.
+      schema:
+        type: string
+        format: date-time
+      example: '2030-01-01T01:00:00Z'
+  responses:
+    InvalidQuery:
+      description: INVALID_QUERY. 필수 조건 누락, 형식·기간·limit 오류. 입력을 고친 뒤 다시 요청.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {error: INVALID_QUERY, message: time window must be at most 24 hours}
+    StoreUnavailable:
+      description: STORE_UNAVAILABLE. DB 조회 실패, 자원/동시 실행 상한, 저장된 data_json 계약 위반. 현재 Retry-After 헤더 없음.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {error: STORE_UNAVAILABLE, message: stored data_json must be an object}
+  schemas:
+    DeviceStatusCounts:
+      type: object
+      description: total과 상태별 장비 수. 모든 키를 늘 담는다
+      required: [total, receiving, silent, error, unknown, hold]
+      properties:
+        total: {type: integer}
+        receiving: {type: integer}
+        silent: {type: integer}
+        error: {type: integer}
+        unknown: {type: integer}
+        hold: {type: integer}
+    DeviceHealthCounts:
+      type: object
+      description: DSH-524 관제 상태별 장비 수(상단 바 이상 · 주의 · 대기 · 정상). 네 키를 늘 담는다. 판정 보류(hold) · 미확인(unknown) 장비는 빠진다
+      required: [abnormal, caution, idle, normal]
+      properties:
+        abnormal: {type: integer}
+        caution: {type: integer}
+        idle: {type: integer}
+        normal: {type: integer}
+    DeviceThresholds:
+      type: object
+      required: [silentMs, storeLagHoldMs, errorWindowMs, storeWindowMs, alarmWindowMs, repeatAlarms, readyIdleAfterMs, errorRateWindowMs, errorRate, errorRateMinLines, activeWindowMs]
+      properties:
+        silentMs: {type: integer, description: 마지막 수신 뒤 이 시간이 지나면 silent}
+        storeLagHoldMs: {type: integer}
+        errorWindowMs: {type: integer, description: recentErrors를 세는 창}
+        storeWindowMs: {type: integer, description: 저장 쪽 값을 읽는 창}
+        alarmWindowMs: {type: integer, description: 'DSH-524 반복 알람을 세는 창(기본 30분)'}
+        repeatAlarms: {type: integer, description: 'DSH-524 이 창 안 알람 발생이 이 횟수 이상이면 caution(기본 2)'}
+        readyIdleAfterMs: {type: integer, description: 'DSH-524 MAIN 상태 READY로 이만큼 넘게 머물면 idle(기본 5초)'}
+        errorRateWindowMs: {type: integer, description: 'DSH-524 오류 비율을 세는 창(수신 시각 1초 칸, 기본 30초)'}
+        errorRate: {type: number, description: 'DSH-524 이 창 안 ERROR · FATAL 줄 비율이 이 값 이상이면 abnormal(기본 0.002 = 0.2%)'}
+        errorRateMinLines: {type: integer, description: 'DSH-524 창 안 줄이 이보다 적으면 비율을 보지 않음(기본 100)'}
+        activeWindowMs: {type: integer, description: 'DSH-524 마지막 수신이 이보다 오래된 장비(수신 기록 없음 포함)는 devices · counts · health에서 뺌(기본 5분)'}
+    DeviceAlarm:
+      type: object
+      required: [code, raisedAt]
+      properties:
+        code: {type: string, description: 알람 코드(로그 data.code)}
+        name: {type: [string, 'null'], description: 알람 이름(대응표에 없으면 null)}
+        raisedAt: {type: string, format: date-time, description: 발생 시각(로그 발생 시각 — 차량 시계)}
+        clearedAt: {type: [string, 'null'], format: date-time, description: 해제 시각(해제 전이면 null)}
+    DevicePart:
+      type: object
+      required: [id, status, reason, activeAlarms]
+      properties:
+        id: {type: string, enum: [drive, hoist, gripper, sensor, comm, control]}
+        status: {type: string, enum: [ok, warn, error, unknown]}
+        reason: {type: string, description: 'alarm-active · recent-alarm · no-alarm, 또는 기기 단위 이유 hold · silent · inactive · no-live'}
+        updatedAt: {type: [string, 'null'], format: date-time, description: '근거 시각(error: 열린 알람 발생, warn: 마지막 알람 해제, ok: 마지막 수신, unknown: null)'}
+        activeAlarms:
+          type: array
+          items: {$ref: '#/components/schemas/DeviceAlarm'}
+        lastAlarm:
+          description: 그 부품의 가장 최근 알람(허브가 기억하는 차량당 최근 32건 안). 없으면 null
+          oneOf:
+            - $ref: '#/components/schemas/DeviceAlarm'
+            - type: 'null'
+    DevicePartsResponse:
+      type: object
+      required: [deviceId, asOf, parts, otherAlarms, recentAlarmWindowMs]
+      properties:
+        deviceId: {type: string}
+        asOf: {type: string, format: date-time}
+        reason: {type: [string, 'null'], description: '기기 단위로 판정할 수 없는 이유 hold · silent · inactive(5분 넘게 조용해 목록에 없음) · no-live(실시간 기록 없음 · 저장 기준 판정 중). 판정했으면 null'}
+        parts:
+          type: array
+          description: drive · hoist · gripper · sensor · comm · control 순서로 늘 6개
+          items: {$ref: '#/components/schemas/DevicePart'}
+        otherAlarms:
+          type: array
+          description: 대응표에 없는 코드의 열린 알람
+          items: {$ref: '#/components/schemas/DeviceAlarm'}
+        recentAlarmWindowMs: {type: integer, format: int64, description: 해제된 알람을 주의로 보는 창(oht.devices.alarm-window)}
+    DevicesSummary:
+      type: object
+      required: [asOf, receiptSource, liveFallback, judgement, storeDelayed, counts, health, sectionWait, thresholds]
+      properties:
+        asOf: {type: string, format: date-time, description: 판정한 서버 시각}
+        receiptSource:
+          type: string
+          enum: [live, store]
+          description: 수신 시각 출처 — live(실시간 Kafka 소비) · store(실시간이 꺼졌거나 믿을 수 없어 DB에서 읽음)
+        liveFallback: {type: boolean, description: 실시간이 켜져 있지만 수신이 저장보다 silentMs 넘게 늦거나 읽을 수 없어 store 기준으로 판정함}
+        judgement:
+          type: string
+          enum: [ok, hold]
+          description: hold면 모든 장비가 hold(실시간 재생 중 · 소비 중단, 또는 store 출처에서 저장이 크게 밀림)
+        storeDelayed: {type: boolean, description: 저장이 수신보다 storeLagHoldMs 넘게 늦음. 장비 상태는 바꾸지 않는다}
+        storeLagMs: {type: [integer, 'null'], description: 마지막 수신(전체) − 저장 워터마크. 저장 창에 줄이 없어 모르면 null}
+        counts:
+          $ref: '#/components/schemas/DeviceStatusCounts'
+        health:
+          $ref: '#/components/schemas/DeviceHealthCounts'
+        sectionWait: {type: integer, description: 'DSH-524 구간(통과) 대기 중이고 이상(abnormal)이 아닌 장비 수 — 화면의 노란 구간 대기'}
+        thresholds:
+          $ref: '#/components/schemas/DeviceThresholds'
+    DevicesResponse:
+      allOf:
+        - $ref: '#/components/schemas/DevicesSummary'
+        - type: object
+          required: [devices]
+          properties:
+            storeWatermark: {type: [string, 'null'], format: date-time, description: 저장된 줄의 가장 늦은 수신 시각(저장 창 안)}
+            devices:
+              type: array
+              description: deviceId 오름차순
+              items:
+                $ref: '#/components/schemas/DeviceStatus'
+    DeviceStatus:
+      type: object
+      required: [deviceId, status, recentErrors]
+      properties:
+        deviceId: {type: string}
+        status:
+          type: string
+          enum: [receiving, silent, error, unknown, hold]
+          description: receiving 받는 중 · silent 무수신(silentMs 초과) · error 받는 중이나 최근 오류 · unknown 수신 기록 없음 · hold 판정 보류
+        lastReceivedAt: {type: [string, 'null'], format: date-time, description: 수집 서버가 마지막으로 받은 시각(서버 시계)}
+        lastEventAt: {type: [string, 'null'], format: date-time, description: 그 장비 로그의 가장 늦은 발생 시각(차량 시계)}
+        lastStoredAt: {type: [string, 'null'], format: date-time, description: 저장 창 안 마지막 저장 시각}
+        recentErrors: {type: integer, description: 'errorWindowMs 안 ERROR · FATAL 줄 수(event_time 기준, 재전송 중복은 1건)'}
+        lastLevel: {type: [string, 'null'], description: 'DSH-524 최신 로그 상태: 저장 창(storeWindowMs) 안에서 가장 늦게 발생한 줄의 레벨. 창에 줄이 없으면 null'}
+        health:
+          type: [string, 'null']
+          enum: [abnormal, caution, idle, normal, null]
+          description: >-
+            DSH-524 관제 상태. 위에서부터 먼저 걸리는 하나 — abnormal 무수신(silent) 또는 알람 정지 중(마지막 MAIN 상태 STOP) 또는
+            errorRateWindowMs 안 ERROR · FATAL 줄 비율 errorRate 이상(그 창에 errorRateMinLines 줄 이상 받았을 때) ·
+            caution 같은 차량 alarmWindowMs 안 알람 repeatAlarms 회 이상 · idle MAIN 상태 READY로 readyIdleAfterMs 넘게 머묾(명령 기다림) 또는 구간(통과) 대기 중 · normal 나머지.
+            hold · unknown 장비는 null. MAIN 상태와 알람은 실시간 위치 토픽(oht.live.v1)에 함께 복사되는 SEQ/PHASE_SHIFT · ALM/ALARM 줄로,
+            줄 수 · ERROR 줄 수는 복사된 줄과 ingest 수신 요약(data의 heard_lines · heard_errors)으로 메모리에서 안다
+        healthReason:
+          type: [string, 'null']
+          enum: [silent, alarm-stop, error-rate, repeat-alarm, ready, section-wait, null]
+          description: health가 그렇게 된 이유. normal · null이면 null
+        sectionWait: {type: boolean, description: 'DSH-524 구간(통과) 대기 중이고 이상(abnormal)이 아님'}
+        mainState: {type: [string, 'null'], description: '실시간이 아는 마지막 MAIN 시퀀스 상태(READY · DRIVING · LOADING · UNLOADING · STOP 등). 모르면 null'}
+      example: {deviceId: TEST-0001, status: receiving, lastReceivedAt: '2030-01-01T00:00:00.120Z', lastEventAt: '2030-01-01T00:00:00.050Z', lastStoredAt: '2030-01-01T00:00:01.300Z', recentErrors: 0, lastLevel: INFO, health: idle, healthReason: ready, mainState: READY}
+    LogSearchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: UTC 밀리초. 생략 시 to에서 24시간 전. 시작 포함.
+        to:
+          type: string
+          format: date-time
+          description: UTC 밀리초. 생략 시 서버 현재 시각. 끝 제외.
+        deviceIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: 생략하면 전체 장비. 빈 배열은 오류.
+          items: {$ref: '#/components/schemas/DeviceId'}
+        logTypes:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items: {type: string, minLength: 1, maxLength: 64}
+        levels:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {type: string, minLength: 1, maxLength: 64}
+        onlyErrors:
+          type: boolean
+          default: false
+          description: ERROR/FATAL 레벨 또는 data.result가 문자열 fail인 행.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: 비어 있거나 공백뿐인 값은 오류. tokens 모드는 서로 다른 토큰 1~32개.
+        textMode:
+          type: string
+          enum: [tokens, contains]
+          default: tokens
+        dataConditions:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/DataCondition'}
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+        cursor:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: 이전 응답 nextCursor. 같은 조건과 응답 from/to, limit을 함께 보낸다.
+    DataCondition:
+      type: object
+      required: [path, op, value]
+      properties:
+        path:
+          type: string
+          enum: [seq, core_heat, carrier_id, carrier, port_id, node, code, result, mth, message, err, reason, phase, radio_db]
+          description: data의 허용된 최상위 키. 임의 SQL/JSONPath를 받지 않는다.
+        op:
+          type: string
+          enum: [eq, gte, lte]
+          description: gte/lte는 숫자만 허용한다. eq는 JSON 타입도 일치해야 한다.
+        value:
+          oneOf:
+            - {type: string, maxLength: 256}
+            - {type: number, minimum: -9007199254740991, maximum: 9007199254740991}
+            - {type: boolean}
+          description: 누락/null은 일치하지 않는다. 숫자는 Float64 비교이며 큰 정수·정밀 소수 비교에는 제한이 있다.
+    LogSearchPage:
+      type: object
+      required: [from, to, limit, count, items, nextCursor]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        limit: {type: integer, minimum: 1, maximum: 500}
+        count: {type: integer, minimum: 0, maximum: 500}
+        items:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/StoredLog'}
+        nextCursor:
+          type: [string, 'null']
+          description: 뒤 페이지가 없으면 null. 직접 해석·조립하지 않는다.
+    DeviceId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+      minLength: 1
+      maxLength: 64
+    Offset:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9223372036854775807
+      description: 줄 시작 바이트 위치. JS number의 안전 정수 범위를 넘을 수 있으므로 무손실 처리 필요.
+    Envelope:
+      type: object
+      required: [device_id, source, offset, collected_at, raw]
+      properties:
+        device_id:
+          $ref: '#/components/schemas/DeviceId'
+        source:
+          type: string
+          description: |
+            설정 루트(기본 /logs) 아래 절대 파일 경로. 루트는 저장할 때 제거한다.
+            점·두 점·빈 경로 구간, 역슬래시, NUL, 루트 밖 경로는 거절한다.
+        offset:
+          $ref: '#/components/schemas/Offset'
+        collected_at:
+          type: string
+          format: date-time
+          description: 시간대 오프셋이 있는 ISO 8601. 수집 요청은 UTC 외 오프셋도 허용한다.
+        raw:
+          type: string
+          description: 줄 구분자를 제외한 원문. UTF-8 기본 상한 262144바이트. 내부 공백은 보존한다.
+    IngestResponse:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: integer
+          minimum: 1
+          description: Kafka 발행을 확인한 봉투 수
+    ApiError:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+          description: 사람이 읽는 설명. 원문을 포함하지 않는다. 문구 자체는 고정 계약이 아니다.
+    LiveEvent:
+      type: object
+      description: |
+        실시간 위치 이벤트 한 건(DSH-516, 계약 v0.2 §2-2). 공통 필드 뒤에 kind별 필드가 붙는다. kind에 속한 null 필드도 명시한다.
+        status: curNode, nextNode|null, remainMm|null, speedMmS|null, destNode|null · through: linkId, fromNode, toNode · arrival/at-node: node ·
+        go: fromNode, toNode, stopNode|null · path: nodes[] · pass-wait: linkId, node, by, holder|null, zcu|null · pass-ok: linkId, node, waitMs|null · heard: 없음
+      required: [eventId, deviceId, seq, eventTime, source, kind]
+      properties:
+        eventId:
+          type: string
+          description: 원본 identity device_id|source|offset. 같은 원본 줄이면 항상 같다(진단용)
+        deviceId: {type: string}
+        seq:
+          type: integer
+          minimum: 1
+          description: 차량별 순번. streamId 안에서 1부터 빈틈없이 +1
+        eventTime:
+          type: integer
+          description: 로그 발생 시각(UTC epoch ms). 수집 · 저장 시각이 아니다
+        source:
+          type: string
+          description: '원본 로그 종류(log_type: SIDEA · SIDEB …)'
+        kind:
+          type: string
+          enum: [status, through, arrival, at-node, go, path, pass-wait, pass-ok, heard]
+      additionalProperties: true
+    LiveSnapshot:
+      type: object
+      required: [type, streamId, streamSeq, serverTime, vehicles]
+      properties:
+        type: {type: string, const: snapshot}
+        streamId:
+          type: string
+          description: 스트림 식별자. 서버 프로세스가 새로 시작할 때마다 바뀐다. Delta의 streamId와 같아야 이어 붙일 수 있다
+        streamSeq:
+          type: integer
+          minimum: 0
+          description: 이 Snapshot에 반영된 마지막 Delta 번호(아직 없으면 0)
+        serverTime:
+          type: integer
+          description: 응답을 만든 서버 시각(UTC epoch ms)
+        vehicles:
+          type: array
+          items:
+            type: object
+            required: [deviceId, seq, lastEventTime, events]
+            properties:
+              deviceId: {type: string}
+              seq:
+                type: integer
+                description: 이 차량에 반영된 마지막 차량별 순번
+              lastEventTime:
+                type: integer
+                description: 이 차량의 마지막 이벤트 발생 시각(heard 포함) — 무수신 판단용
+              events:
+                type: array
+                description: 상태를 다시 세우는 데 필요한 최근 이벤트(빈 배열 가능)
+                items:
+                  $ref: '#/components/schemas/LiveEvent'
+    StoredLog:
+      type: object
+      required: [deviceId, source, offset, logFamily, logType, eventTime, eventTimeSource, level, eventGroup, eventName, parseStatus, parseError, collectedAt, storedAt, dataJson, raw, noiseClass]
+      properties:
+        deviceId:
+          $ref: '#/components/schemas/DeviceId'
+        source:
+          type: string
+          description: 루트를 제거한 파일 경로. identity의 일부.
+        offset:
+          $ref: '#/components/schemas/Offset'
+        logFamily:
+          type: string
+          description: 파일 경로에서 분류한 계열. 미분류는 UNKNOWN.
+        logType:
+          type: string
+          description: 파일 경로에서 분류한 종류. 이벤트 76종의 type과 다른 필드.
+        eventTime:
+          type: string
+          format: date-time
+          description: UTC 로그 시각. 현재 DB 밀리초 정밀도.
+        eventTimeSource:
+          type: string
+          enum: [raw, collected_at]
+        level:
+          type: string
+          description: 원문의 lvl. 알려진 레벨만 받는 enum으로 제한하지 않는다.
+        eventGroup:
+          type: string
+        eventName:
+          type: string
+        parseStatus:
+          type: string
+          enum: [VALID, INVALID]
+        parseError:
+          type: string
+          description: 해석 오류 코드. 오류가 없으면 빈 문자열.
+        collectedAt:
+          type: string
+          format: date-time
+          description: UTC 수집 시각. 현재 DB 마이크로초 정밀도.
+        storedAt:
+          type: string
+          format: date-time
+          description: UTC 저장 시각. 현재 DB 밀리초 정밀도.
+        dataJson:
+          type: [object, 'null']
+          additionalProperties: true
+          description: |
+            원래 data 전체를 복원한 객체. 내부 값은 객체·배열·숫자·문자열·불리언·null이다.
+            빈 객체와 null을 구별한다. 기존 타입은 유지하지만 현재 GET 목록·legacy POST·SSE에는 실패 테이블 행을 포함하지 않는다.
+            JSON.parse를 다시 하지 않는다. 숫자 표기·키 순서·공백 보존은 raw의 역할이다.
+          examples: [{seq: 300, nested: {values: [1, text, true, null]}}, {}, null]
+        raw:
+          type: string
+          description: shape·분리 컬럼·native JSON으로 복원한 원문 문자열. 정상 테이블에 raw를 물리 저장한다는 뜻은 아니다.
+        noiseClass:
+          $ref: '#/components/schemas/NoiseClass'
+    NoiseClass:
+      type: string
+      enum: [none, periodic, repeat]
+      description: |
+        BUF-304 노이즈 분류. 저장 값이 아니라 조회 때 계산한다. none = 신호(형식 오류 · ERROR · FATAL · 규칙에 없는 이벤트 포함),
+        periodic = 주기 스냅샷, repeat = 반복 대기.
+    LogPage:
+      type: object
+      required: [deviceId, from, to, limit, noise, count, items]
+      properties:
+        deviceId:
+          oneOf:
+            - $ref: '#/components/schemas/DeviceId'
+            - type: 'null'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+        noise:
+          type: string
+          enum: [include, exclude, only]
+          description: 적용한 노이즈 조건(BUF-304)
+        count:
+          type: integer
+          minimum: 0
+          maximum: 500
+          description: items 길이. limit 이하이며 전체 건수가 아니다.
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/StoredLog'
+    LogSummary:
+      type: object
+      required: [deviceId, from, to, total, byParseStatus, noiseRules, byNoiseClass]
+      properties:
+        deviceId:
+          oneOf:
+            - $ref: '#/components/schemas/DeviceId'
+            - type: 'null'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        byParseStatus:
+          type: object
+          description: 정상 테이블의 상태별 건수. 존재하지 않는 상태 키는 생략하며 별도 log_failures는 합산하지 않는다.
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 0
+        noiseRules:
+          type: string
+          description: 노이즈 분류 규칙 버전(예 noise-v1, BUF-304)
+        byNoiseClass:
+          type: object
+          description: none · periodic · repeat 세 키가 항상 있고 합은 total이다.
+          required: [none, periodic, repeat]
+          properties:
+            none: {type: integer, format: int64, minimum: 0}
+            periodic: {type: integer, format: int64, minimum: 0}
+            repeat: {type: integer, format: int64, minimum: 0}
+        byLevel:
+          type: object
+          description: 'DSH-524 레벨별 건수(INFO · WARN · ERROR · FATAL · DEBUG …, 레벨 없는 줄은 NONE). 있는 레벨만 담고 합은 total이다.'
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 0
+    NoiseSummary:
+      type: object
+      required: [deviceId, from, to, noiseRules, total, hidden, groups]
+      properties:
+        deviceId:
+          oneOf:
+            - $ref: '#/components/schemas/DeviceId'
+            - type: 'null'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        noiseRules:
+          type: string
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 기간의 물리 행 전부(결정 0055 — 병합 전 사본 포함)
+        hidden:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 그중 노이즈(periodic + repeat). 화면 기본 목록(noise=exclude)이 숨기는 수
+        groups:
+          type: array
+          description: 노이즈 종류별 요약. 분류 → 건수 많은 순
+          items:
+            $ref: '#/components/schemas/NoiseGroup'
+    NoiseGroup:
+      type: object
+      required: [noiseClass, eventGroup, eventName, level, count, rawBytes, firstEventTime, lastEventTime, episodes, longestEpisodeMs]
+      properties:
+        noiseClass:
+          type: string
+          enum: [periodic, repeat]
+        eventGroup: {type: string}
+        eventName: {type: string}
+        level: {type: string}
+        count: {type: integer, format: int64, minimum: 1}
+        rawBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 원문 길이 합(줄바꿈 제외, 압축 전 바이트)
+        firstEventTime: {type: string, format: date-time}
+        lastEventTime: {type: string, format: date-time}
+        episodes:
+          type: [integer, 'null']
+          format: int64
+          description: 반복 대기 규칙이 있는 종류만. 대기 구간 수
+        longestEpisodeMs:
+          type: [integer, 'null']
+          format: int64
+          description: 가장 긴 대기 구간의 첫 줄~마지막 줄 시각 차(ms)
+    RailMap:
+      type: object
+      description: 2D·3D 공통 레일 맵(DSH-514). 프론트 타입은 frontend/src/map/model.ts.
+      required: [schemaVersion, unit, source, bounds, idRules, nodes, links, bays, equipment, ports, zcus, vehicleTypes, assumptions, warnings]
+      properties:
+        schemaVersion: {type: integer, const: 1}
+        unit: {type: string, const: mm}
+        source:
+          type: object
+          required: [format, converter, fileName, fileBytes, modifiedAt, sha256, loadedAt]
+          properties:
+            format: {type: string, example: smat2022}
+            converter: {type: string, example: smat2022@2}
+            fileName: {type: string, description: 파일 이름만(서버 경로 없음)}
+            fileBytes: {type: integer, format: int64}
+            modifiedAt: {type: string, format: date-time}
+            sha256: {type: string, description: 파일 내용 SHA-256 앞 16자리}
+            loadedAt: {type: string, format: date-time}
+        bounds:
+          oneOf: [{$ref: '#/components/schemas/MapBounds'}, {type: 'null'}]
+        idRules:
+          type: object
+          required: [node, link]
+          properties:
+            node: {type: string}
+            link: {type: string}
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, name, x, y, zcu, zcuRole]
+            properties:
+              id: {type: integer, description: 로그의 노드 번호}
+              name: {type: string}
+              x: {type: number, description: mm}
+              y: {type: number, description: mm}
+              zcu: {type: [string, 'null']}
+              zcuRole: {type: string, enum: [stop, reset, none]}
+        links:
+          type: array
+          items:
+            type: object
+            required: [id, name, from, to, bay, length, curve]
+            properties:
+              id: {type: integer, description: 로그의 링크 번호}
+              name: {type: string}
+              from: {type: integer}
+              to: {type: integer}
+              bay: {type: [string, 'null']}
+              length: {type: integer, minimum: 1, description: 두 노드 직선 거리 mm(곡선은 실제보다 짧음)}
+              curve: {type: boolean, description: 곡선 표시. 형상은 원본에 없다}
+        bays:
+          type: array
+          items:
+            type: object
+            required: [id, kind, neighbors, bounds]
+            properties:
+              id: {type: string}
+              kind: {type: string, description: intrabay · interbay · unknown}
+              neighbors: {type: array, items: {type: string}}
+              bounds:
+                oneOf: [{$ref: '#/components/schemas/MapBounds'}, {type: 'null'}]
+        equipment:
+          type: array
+          items:
+            type: object
+            required: [id, toolGroup, bay, x, y, width, height]
+            properties:
+              id: {type: string}
+              toolGroup: {type: [string, 'null']}
+              bay: {type: [string, 'null']}
+              x: {type: number}
+              y: {type: number}
+              width: {type: number}
+              height: {type: number}
+        ports:
+          type: array
+          items:
+            type: object
+            required: [id, type, equipment, link, distance, x, y, basis, estimated]
+            properties:
+              id: {type: string}
+              type: {type: [string, 'null']}
+              equipment: {type: [string, 'null']}
+              link: {type: integer}
+              distance: {type: number, description: 원본 거리 mm(링크 출발 노드 기준으로 해석)}
+              x: {type: number}
+              y: {type: number}
+              basis: {type: string, enum: [straight, curve-chord, clamped]}
+              estimated: {type: boolean, description: basis가 straight가 아니면 true}
+        zcus:
+          type: array
+          items:
+            type: object
+            required: [id, nodes, stopNodes, resetNodes]
+            properties:
+              id: {type: string}
+              nodes: {type: array, items: {type: integer}}
+              stopNodes: {type: array, items: {type: integer}}
+              resetNodes: {type: array, items: {type: integer}}
+        vehicleTypes:
+          type: array
+          items:
+            type: object
+            required: [id, size, maxSpeed, acceleration, deceleration, minDistance]
+            properties:
+              id: {type: string}
+              size: {type: [number, 'null']}
+              maxSpeed: {type: [number, 'null']}
+              acceleration: {type: [number, 'null']}
+              deceleration: {type: [number, 'null']}
+              minDistance: {type: [number, 'null']}
+        assumptions: {type: array, items: {type: string}}
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [code, sheet, row, count, message]
+            properties:
+              code: {type: string, example: SKIPPED_PORT}
+              sheet: {type: string}
+              row: {type: [integer, 'null']}
+              count: {type: integer, minimum: 1}
+              message: {type: string}
+    MapBounds:
+      type: object
+      required: [minX, minY, maxX, maxY]
+      properties:
+        minX: {type: number}
+        minY: {type: number}
+        maxX: {type: number}
+        maxY: {type: number}
+
+    LogStatsRequest:
+      type: object
+      description: |
+        DocumentedLogSearchRequest와 같은 필드 · 규칙(from · to · device_ids · loggers · levels · groups · types · method · only_errors ·
+        text · message · carrier_id · port_id · node · alarm_code · data · noise)에서 cursor · limit를 빼고 bucket을 더한 것.
+        모르는 필드(cursor · limit 포함)는 400.
+      properties:
+        bucket:
+          type: string
+          enum: [auto, 1m, 5m, 15m, 1h]
+          default: auto
+          description: 시간대 칸. auto는 기간 ≤1시간 1분 · ≤6시간 5분 · ≤24시간 15분 · ≤7일 1시간. 칸은 UTC epoch 기준으로 나누며 200개를 넘으면 400.
+    LogStats:
+      type: object
+      required: [from, to, computed_at, bucket_ms, total, devices, buckets]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        computed_at: {type: string, format: date-time, description: 집계 실행 시각(스냅샷 아님)}
+        bucket_ms: {type: integer, format: int64}
+        total: {type: integer, format: int64}
+        errors: {type: integer, format: int64, description: 정상 트랙만. is_error=1 건수}
+        devices:
+          type: array
+          items:
+            type: object
+            required: [device_id, total]
+            properties:
+              device_id: {type: string, description: 빈 문자열일 수 있음}
+              total: {type: integer, format: int64}
+              errors: {type: integer, format: int64, description: 정상 트랙만}
+              last_error_at: {type: [string, 'null'], format: date-time, description: 정상 트랙만. 오류가 없으면 null}
+        buckets:
+          type: array
+          items:
+            type: object
+            required: [start, end, total]
+            properties:
+              start: {type: string, format: date-time}
+              end: {type: string, format: date-time}
+              total: {type: integer, format: int64}
+              errors: {type: integer, format: int64, description: 정상 트랙만}
+        reasons:
+          type: array
+          description: 실패 트랙만. 건수 많은 순
+          items:
+            type: object
+            required: [failure_reason, total]
+            properties:
+              failure_reason: {type: string}
+              total: {type: integer, format: int64}
+    DocumentedLogSearchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC(오프셋 0), 밀리초까지. Z 권장. 시작 포함. 기본 to에서 하루 전.
+        to:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC(오프셋 0), 밀리초까지. Z 권장. 끝 제외. 기본 현재 시각. from < to, 최대 7일.
+        device_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DeviceId'
+        loggers:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: .*\S.*
+        levels:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: .*\S.*
+        groups:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: .*\S.*
+        types:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: .*\S.*
+          description: grp/ev 이벤트 종류. 파일 log_type과 다르다.
+        method:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: .*\S.*
+          description: 정확 일치
+        only_errors:
+          type: boolean
+          default: false
+          description: ERROR/FATAL 또는 result='fail'. INFO/WARN도 포함 가능.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: .*\S.*
+          description: JSON 문자열 값만 모은 search_text의 대소문자 구분 부분 일치. raw·키·숫자·불리언 제외. LIKE 메타문자는 literal escape.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: .*\S.*
+          description: err_text 또는 reason 부분 일치
+        carrier_id:
+          $ref: '#/components/schemas/DocumentedIdMatch'
+        port_id:
+          $ref: '#/components/schemas/DocumentedIdMatch'
+        node: &id001
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+        alarm_code: *id001
+        data:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/DocumentedDataCondition'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+        cursor:
+          $ref: '#/components/schemas/DocumentedCursor'
+        noise:
+          type: string
+          enum:
+          - include
+          - exclude
+          - only
+          default: include
+      description: STO-403 snake_case 요청. 알 수 없는 최상위 필드는 400. 같은 기간·필터로 cursor를 이어서 사용한다.
+    DocumentedIdMatch:
+      type: object
+      required:
+      - value
+      - match
+      properties:
+        value: &id002
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: .*\S.*
+        match:
+          type: string
+          enum:
+          - exact
+          - prefix
+    DocumentedDataCondition:
+      type: object
+      required:
+      - path
+      - op
+      - value
+      properties:
+        path:
+          type: string
+          enum:
+          - action
+          - ahead_point
+          - aim_shift
+          - api
+          - at_point
+          - axis
+          - build_tag
+          - by
+          - carrier_id
+          - cmd
+          - code
+          - core_heat
+          - dst_point
+          - edge_id
+          - from
+          - gap_mm
+          - gate
+          - goal_point
+          - halt_point
+          - held_ms
+          - holder
+          - impaired
+          - item
+          - kind
+          - latch
+          - leftover
+          - lift_goal
+          - lift_pos
+          - name
+          - node
+          - now_pos
+          - phase
+          - port_id
+          - radio_db
+          - result
+          - shift_goal
+          - shift_pos
+          - signal_db
+          - spent_ms
+          - src_point
+          - state
+          - tag
+          - target
+          - to
+          - vel
+          - zcu
+          description: 로그 스키마(log-data-paths.json)의 scalar 경로. 승격 키 · 객체/배열 하위 경로는 제외. 저장소에는 샘플 스키마의 경로를 적었고, 실제 스키마로 실행하면 그 파일의 경로를 받는다.
+        op:
+          type: string
+          enum:
+          - '='
+          - '!='
+          - '>'
+          - '>='
+          - <
+          - <=
+        value:
+          oneOf:
+          - *id002
+          - type: number
+            minimum: -9007199254740991
+            maximum: 9007199254740991
+          - type: boolean
+      allOf:
+      - if:
+          properties:
+            op:
+              enum:
+              - '>'
+              - '>='
+              - <
+              - <=
+          required:
+          - op
+        then:
+          properties:
+            value:
+              type: number
+      description: 정확 JSON 타입으로 비교. 순서 비교는 수치만. null/누락은 일치하지 않는다.
+    DocumentedCursor:
+      type: object
+      required:
+      - event_time
+      - device_id
+      - source
+      - offset
+      properties:
+        event_time:
+          type: string
+          format: date-time
+          description: ISO 8601 UTC(오프셋 0), 밀리초까지. Z 권장.
+        device_id:
+          $ref: '#/components/schemas/DeviceId'
+        source:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      description: 직전 페이지 마지막 행의 4개 값. event_time은 요청 [from,to) 안에 있어야 한다. 시간 상한과 tuple 비교를 함께 적용한다.
+    DocumentedLogSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - source
+      - log_family
+      - log_type
+      - parse_error
+      - logger
+      - level
+      - grp
+      - type
+      - method
+      - search_text
+      - event_time
+      - collected_at
+      - received_at
+      - stored_at
+      - offset
+      - parse_status
+      - event_time_source
+      - is_error
+      - noise_class
+      - storage_status
+      - result
+      - err_text
+      - reason
+      - carrier_id
+      - port_id
+      - alarm_name
+      - node
+      - alarm_code
+      properties:
+        device_id:
+          $ref: '#/components/schemas/DeviceId'
+        source:
+          type: string
+        log_family:
+          type: string
+        log_type:
+          type: string
+        parse_error:
+          type: string
+        logger:
+          type: string
+        level:
+          type: string
+        grp:
+          type: string
+        type:
+          type: string
+        method:
+          type: string
+        search_text:
+          type: string
+        event_time:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        collected_at:
+          type: string
+          format: date-time
+          description: UTC 수집 시각. 마이크로초 정밀도.
+        received_at:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        stored_at:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        offset:
+          $ref: '#/components/schemas/Offset'
+        parse_status:
+          type: string
+          enum:
+          - VALID
+          - INVALID
+        event_time_source:
+          type: string
+          enum:
+          - raw
+          - collected_at
+        is_error:
+          type: integer
+          enum:
+          - 0
+          - 1
+        noise_class:
+          $ref: '#/components/schemas/NoiseClass'
+        storage_status:
+          type: string
+          enum:
+          - stored
+          - failed
+        failure_reason:
+          type: string
+          description: failed 행에만 포함. 파싱·변환·원문 복원 형식 실패의 사유 코드.
+        result:
+          type:
+          - string
+          - 'null'
+        err_text:
+          type:
+          - string
+          - 'null'
+        reason:
+          type:
+          - string
+          - 'null'
+        carrier_id:
+          type:
+          - string
+          - 'null'
+        port_id:
+          type:
+          - string
+          - 'null'
+        alarm_name:
+          type:
+          - string
+          - 'null'
+        node:
+          type:
+          - integer
+          - 'null'
+          minimum: -2147483648
+          maximum: 2147483647
+        alarm_code:
+          type:
+          - integer
+          - 'null'
+          minimum: -2147483648
+          maximum: 2147483647
+      allOf:
+      - if:
+          properties:
+            storage_status:
+              const: failed
+          required:
+          - storage_status
+        then:
+          required:
+          - failure_reason
+      description: 가벼운 목록 행. raw/data 없음. unknown 이벤트도 반환한다. parse_status와 storage_status는 별개다.
+    DocumentedLogDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - source
+      - log_family
+      - log_type
+      - parse_error
+      - logger
+      - level
+      - grp
+      - type
+      - method
+      - search_text
+      - event_time
+      - collected_at
+      - received_at
+      - stored_at
+      - offset
+      - parse_status
+      - event_time_source
+      - is_error
+      - noise_class
+      - storage_status
+      - result
+      - err_text
+      - reason
+      - carrier_id
+      - port_id
+      - alarm_name
+      - node
+      - alarm_code
+      - data
+      - raw
+      properties:
+        device_id:
+          $ref: '#/components/schemas/DeviceId'
+        source:
+          type: string
+        log_family:
+          type: string
+        log_type:
+          type: string
+        parse_error:
+          type: string
+        logger:
+          type: string
+        level:
+          type: string
+        grp:
+          type: string
+        type:
+          type: string
+        method:
+          type: string
+        search_text:
+          type: string
+        event_time:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        collected_at:
+          type: string
+          format: date-time
+          description: UTC 수집 시각. 마이크로초 정밀도.
+        received_at:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        stored_at:
+          type: string
+          format: date-time
+          description: UTC 응답 시각
+        offset:
+          $ref: '#/components/schemas/Offset'
+        parse_status:
+          type: string
+          enum:
+          - VALID
+          - INVALID
+        event_time_source:
+          type: string
+          enum:
+          - raw
+          - collected_at
+        is_error:
+          type: integer
+          enum:
+          - 0
+          - 1
+        noise_class:
+          $ref: '#/components/schemas/NoiseClass'
+        storage_status:
+          type: string
+          enum:
+          - stored
+          - failed
+        failure_reason:
+          type: string
+          description: failed 행에만 포함. 파싱·변환·원문 복원 형식 실패의 사유 코드.
+        result:
+          type:
+          - string
+          - 'null'
+        err_text:
+          type:
+          - string
+          - 'null'
+        reason:
+          type:
+          - string
+          - 'null'
+        carrier_id:
+          type:
+          - string
+          - 'null'
+        port_id:
+          type:
+          - string
+          - 'null'
+        alarm_name:
+          type:
+          - string
+          - 'null'
+        node:
+          type:
+          - integer
+          - 'null'
+          minimum: -2147483648
+          maximum: 2147483647
+        alarm_code:
+          type:
+          - integer
+          - 'null'
+          minimum: -2147483648
+          maximum: 2147483647
+        data:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+          description: 복원된 원래 data에서 mth/result/err/reason/carrier_id/carrier/port_id/node/name 9개 승격 키를 제외한 객체. 객체·배열·정수·실수·문자열·불리언·null을
+            유지. JSON.parse를 다시 하지 않는다.
+        raw:
+          type:
+          - string
+          - 'null'
+          description: 정상 행은 shape·native JSON·분리 컬럼으로 복원한 원문, 실패 행은 별도 테이블에 보존한 원문. raw 검색은 없음.
+      allOf:
+      - if:
+          properties:
+            storage_status:
+              const: failed
+          required:
+          - storage_status
+        then:
+          required:
+          - failure_reason
+      description: 개별 상세. 알려진76종 data는 프런트 런타임검증 뒤 판별union으로 좁히며 unknown/INVALID/구조불일치는 일반JSON경로다.
+    DocumentedLogSearchPage:
+      type: object
+      additionalProperties: false
+      required:
+      - rows
+      - next_cursor
+      properties:
+        rows:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/DocumentedLogSummary'
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/DocumentedCursor'
+          - type: 'null'
+      description: event_time/device_id/source/offset 내림차순. 마지막페이지 next_cursor=null. 늦은적재·재해석중 고정스냅샷 보장없음.

@@ -1,0 +1,912 @@
+/* DSH-531 실시간 관제(3D): 화면 전체 캔버스 위에 얹는 도구 막대 · 현황 · 알림 · 기기 패널 · 가운데 판(검색 · 오류 · 통계) · 2D 지도.
+   모양은 관제실 화면(2026-11-17): 밝은 회색 판 · 1px 테두리 · 모서리 2~3px. 회색은 정상, 색은 이상 · 경고에만.
+   3D 위에 뜨는 판은 진한 테두리(--border-strong) 하나로 구분한다 — 그림자 · 뒤 흐림 · 그라데이션은 쓰지 않는다
+   (backdrop-filter 는 3D 가 바뀌는 매 프레임 다시 흐려 내장 GPU 에서 프레임이 끊겼다).
+   색 토큰은 index.css, 판 안에 넣는 화면(로그 검색 · 오류 · 통계 · 로그 상세)의 모양은 styles/hmi.css */
+
+.tour-stage {
+  position: relative;
+  /* 위쪽 막대 · 제목줄 · 여백 없이 창 전체(2026-11-17 — 현황은 화면 안 토글) */
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  /* 위쪽 줄(도구 막대 · 현황) 높이 — 가운데 판 · 패널이 이 아래부터 */
+  --tour-bar-h: 36px;
+  /* 떠 있는 막대 · 판과 화면 가장자리 사이 */
+  --tour-edge: 10px;
+  --tour-ease: 0.15s ease-out;
+}
+
+/* 전체화면: 창 전체를 덮는다(로그 상세 창 50 아래) */
+.tour-stage.tour-full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: auto;
+  min-height: 0;
+}
+
+.tour-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+}
+
+.tour-canvas:active {
+  cursor: grabbing;
+}
+
+.tour-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 360px;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tour-message strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+/* ── 공통: 나타남 ──────────────────────────────────── */
+/* 누르면 뜨는 층(가운데 판 · 펼침 목록 · 도움말)만 짧게 나타난다(움직임 줄이기 설정이면 없음). 자리 이동 · 크기 변화는 쓰지 않는다 */
+@keyframes tour-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.tour-help-pop,
+.tour-alert-pop,
+.tour-search-pop,
+.tour-modal {
+  animation: tour-in var(--tour-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-help-pop,
+  .tour-alert-pop,
+  .tour-search-pop,
+  .tour-modal {
+    animation: none;
+  }
+
+  .tour-stage * {
+    transition: none !important;
+  }
+}
+
+.tour-notice {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + var(--tour-edge) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* ── 도구 막대(위 오른쪽 끝에 붙는다) ───────────────── */
+/* 글자 단추 한 줄: 기기 | 2D 지도 · 로그 검색 · 오류 · 통계 | 현황 · 상세 · 번호 | 도움말 · 전체화면. 묶음은 세로선으로 나눈다.
+   열린 화면(가운데 판 · 지도 · 기기 목록)은 흑연색으로 채우고(.open), 켜고 끄는 표시(현황 · 상세 · 번호 …)는 아래 2px 줄(.on).
+   가운데 판이 열려 있어도 이 막대는 그 위에 남아 다른 화면으로 바로 바꾼다(z-index 가 가운데 판보다 위) */
+.tour-toolbar {
+  position: absolute;
+  top: var(--tour-edge);
+  right: var(--tour-edge);
+  z-index: 11;
+  display: flex;
+  height: var(--tour-bar-h);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* 막대는 둥근 모서리, 기기 목록이 아래로 펼쳐지도록 넘침은 자르지 않고 양 끝 단추만 모서리를 맞춘다 */
+.tour-toolbar > :first-child,
+.tour-toolbar > :first-child .tour-tool:first-child {
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+}
+
+.tour-toolbar > :last-child .tour-tool:last-child {
+  border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
+}
+
+.tour-tool-group {
+  display: flex;
+}
+
+.tour-tool-group + .tour-tool-group {
+  border-left: 1px solid var(--border);
+}
+
+.tour-tool {
+  height: 100%;
+  padding: 0 11px;
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background var(--tour-ease);
+}
+
+.tour-tool-wide {
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.tour-tool:hover {
+  background: var(--surface);
+}
+
+.tour-tool:active {
+  background: var(--border-2);
+}
+
+.tour-tool.on {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* 따라 타는 기기 표시(막대 맨 앞, 누르는 칸 아님): 깜박이는 작은 표시등 + 기기 번호 */
+.tour-riding {
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tour-riding strong {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.tour-riding-lamp {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2fa36b;
+  animation: tour-riding-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes tour-riding-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-riding-lamp {
+    animation: none;
+  }
+}
+
+/* 현황 · 상세 · 번호: 누르면 들어간 채 남는 버튼(옛 라디오 · 조작반 단추, 사용자 요청 2026-11-17).
+   꺼짐 = 튀어나옴(위 밝은 선 · 아래 어두운 선) + 꺼진 표시등, 켜짐 = 눌려 들어감(안쪽 그림자 · 글자 1px 아래) + 켜진 표시등 */
+.tour-tool.tour-latch {
+  gap: 7px;
+  margin: 3px 2px;
+  height: calc(100% - 6px);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%), 0 1px 0 rgb(29 34 39 / 22%);
+  transition: background 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.tour-tool.tour-latch::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(29 34 39 / 35%);
+  border-radius: 50%;
+  background: #a7aeb6;
+  transition: background 120ms ease-out;
+}
+
+.tour-tool.tour-latch:hover {
+  background: #f6f7f8;
+}
+
+.tour-tool.tour-latch:active,
+.tour-tool.tour-latch.on {
+  background: var(--border-2);
+  box-shadow: inset 0 2px 3px rgb(29 34 39 / 28%), inset 0 0 0 1px rgb(29 34 39 / 8%);
+}
+
+.tour-tool.tour-latch.on {
+  padding-top: 2px;
+}
+
+/* 켜진 표시등: 조작반 녹색 램프(상태가 아니라 '켜짐' 표시) */
+.tour-tool.tour-latch.on::before {
+  border-color: #1f6b47;
+  background: #2fa36b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-tool.tour-latch,
+  .tour-tool.tour-latch::before {
+    transition: none;
+  }
+}
+
+.tour-tool.open,
+.tour-tool.open:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tour-tool:focus-visible {
+  outline-offset: -2px;
+}
+
+.tour-tool.open:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}
+
+/* ── 현황(아래 가운데, 사용자 요청 2026-11-17) ──────────── */
+/* 전체 차량 · 관제 상태별 수 — 표시만(누르는 단추 아님). 도구 막대의 '현황'으로 켠다.
+   칸마다 작은 회색 이름 + 굵은 수, 칸 사이는 세로선. 이름 앞 네모는 3D 차량 색 견본. 수는 평소 검정, 이상이 1대 이상이면 빨강 */
+.tour-status {
+  position: absolute;
+  bottom: var(--tour-edge);
+  left: 50%;
+  z-index: 11;
+  max-width: calc(100% - 2 * var(--tour-edge));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+
+/* 위쪽 막대용 규칙(shell.css .top-stats — 왼쪽 여백 · 가로 스크롤 · 늘어남 · 묶음 여백)을 이 줄 안에서는 끈다 */
+.tour-status .tour-status-strip {
+  flex: none;
+  height: calc(var(--tour-bar-h) - 1px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.tour-status .top-stat-group {
+  align-self: stretch;
+}
+
+.tour-status .top-stat-group + .top-stat-group,
+.tour-status .top-stat-group + .top-stat-group.health {
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--border);
+}
+
+.tour-status .top-stat,
+.tour-status .top-stat-group.health .top-stat,
+.tour-status .top-stat-group:first-child .top-stat {
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+}
+
+.tour-status .top-stat + .top-stat {
+  border-left: 1px solid var(--border);
+}
+
+.tour-status .top-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tour-status .top-stat strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.tour-status .top-stat.alarm strong {
+  color: var(--danger);
+}
+
+.tour-status .top-stat .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+}
+
+.tour-status .top-stat.pending strong {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tour-status .top-stat-unit {
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* ── 이상 · 오류 알림(왼쪽 위) ──────────────────────── */
+/* 알림 한 줄: 위쪽 줄 바로 아래 왼쪽. 부품 패널(.tour-left-col)은 그 아래 고정 자리라 밀리지 않고, 누르면 뜨는 목록은 패널 위에 겹쳐 뜬다 */
+.tour-alerts-float {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + var(--tour-edge) + 8px);
+  left: 8px;
+  z-index: 3;
+  width: min(300px, 32%);
+  pointer-events: none;
+}
+
+.tour-alerts-float > * {
+  pointer-events: auto;
+}
+
+.tour-alerts {
+  position: relative;
+}
+
+/* 가장 최근 알림 + 전체 수 — 누르면 아래 목록. 종류는 네모 견본 색(이상 빨강 · 오류 호박)과 글자로 */
+.tour-alert-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: background var(--tour-ease);
+}
+
+.tour-alert-pill:hover {
+  background: var(--surface-2);
+}
+
+.tour-alert-pill:active {
+  background: var(--border-2);
+}
+
+.tour-alert-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--danger);
+}
+
+.tour-alert-pill.error .tour-alert-dot,
+.tour-alert-item.error .tour-alert-dot {
+  background: var(--warn-fill);
+}
+
+.tour-alert-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.tour-alert-text strong,
+.tour-alert-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tour-alert-text strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.tour-alert-text small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.tour-alert-count {
+  flex: none;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.tour-alert-pill.error .tour-alert-count {
+  background: var(--warn-fill);
+  color: var(--text);
+}
+
+/* 누르면 뜨는 알림 목록 */
+.tour-alert-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  list-style: none;
+  overflow: auto;
+  will-change: scroll-position;
+}
+
+.tour-alert-item {
+  display: flex;
+  align-items: stretch;
+}
+
+.tour-alert-item + .tour-alert-item {
+  border-top: 1px solid var(--border-2);
+}
+
+.tour-alert-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 6px 8px 6px 10px;
+  color: var(--text);
+  text-align: left;
+}
+
+.tour-alert-body:hover,
+.tour-alert-close:hover {
+  background: var(--surface-2);
+}
+
+.tour-alert-body:active,
+.tour-alert-close:active {
+  background: var(--border-2);
+}
+
+.tour-alert-close {
+  flex: none;
+  width: 30px;
+  color: var(--text-2);
+}
+
+.tour-alert-body:focus-visible,
+.tour-alert-close:focus-visible,
+.tour-alert-pill:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── 고른 기기 패널(왼쪽 부품 · 오른쪽 부품 상세 + 로그) ── */
+.tour-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: auto;
+  will-change: scroll-position;
+  z-index: 2;
+}
+
+/* 왼쪽 열: 고른 OHT 부품 패널 — 알림 한 줄(.tour-alerts-float) 아래부터. 알림 유무와 상관없이 같은 자리라 밀리지 않는다 */
+.tour-left-col {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + var(--tour-edge) + 56px);
+  bottom: 56px;
+  left: var(--tour-edge);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(300px, 32%);
+  pointer-events: none;
+}
+
+.tour-left-col > * {
+  pointer-events: auto;
+}
+
+.tour-left-col .tour-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* 높이는 내용만큼, 길면 화면 아래 화살표 위까지(그 안에서 스크롤) — 고정 높이면 로그가 적을 때 아래가 비었다(리뷰 2026-11-13) */
+/* 위 · 아래 끝을 왼쪽 부품 패널(.tour-left-col)과 같게(사용자 요청 2026-11-17 — 양옆 상자 높이 맞춤) */
+.tour-panel-right {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + var(--tour-edge) + 56px);
+  max-height: calc(100% - var(--tour-bar-h) - var(--tour-edge) - 112px);
+  right: var(--tour-edge);
+  width: min(440px, 42%);
+}
+
+.tour-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.tour-panel-head strong {
+  font-family: var(--mono);
+}
+
+.tour-panel-actions {
+  display: flex;
+  margin-left: auto;
+}
+
+/* 판 제목줄의 글자 단추(닫기) */
+.tour-text-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  transition: background var(--tour-ease), border-color var(--tour-ease);
+}
+
+.tour-text-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.tour-text-btn:active {
+  background: var(--border-2);
+}
+
+.tour-badge {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.tour-badge.abnormal {
+  background: var(--danger);
+  color: #fff;
+}
+
+.tour-panel-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.tour-panel .vd-parts-list {
+  margin: 0;
+}
+
+/* 오른쪽 패널: 부품 상세 + 최근 로그 제목 */
+.tour-part-detail {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tour-part-detail .vd-part-detail-head h3 {
+  font-size: 15px;
+}
+
+.tour-logs-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* ── 이전 · 다음 이상 기기(아래 양 끝) ───────────────── */
+.tour-step {
+  position: absolute;
+  bottom: 10px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  transition: background var(--tour-ease);
+}
+
+.tour-step:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.tour-step:active:not(:disabled) {
+  background: var(--border-2);
+}
+
+.tour-step:disabled {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.tour-step-prev {
+  left: 8px;
+}
+
+.tour-step-next {
+  right: 8px;
+}
+
+/* ── 도움말(조작) ──────────────────────────────────── */
+.tour-help-pop {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + var(--tour-edge) + 4px);
+  right: 8px;
+  z-index: 12;
+  width: 340px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  word-break: keep-all;
+}
+
+.tour-help-pop dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 14px;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tour-help-pop dt {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tour-help-pop dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ── 로그 검색 · 오류 · 통계 판 ─────────────────── */
+/* 가운데 판(사용자 요청 2026-11-17 — 옆 판 대신 예전처럼 가운데). 뒤 3D 는 옅은 막으로 물린다(흐림 없음) */
+.tour-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgb(29 34 39 / 22%);
+}
+
+.tour-modal {
+  position: absolute;
+  top: calc(var(--tour-bar-h) + 3 * var(--tour-edge));
+  bottom: calc(3 * var(--tour-edge));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, calc(100% - 6 * var(--tour-edge)));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+
+/* 열릴 때 판에 초점을 주지만(Esc · 읽기 프로그램용) 판 둘레 초점선은 그리지 않는다 */
+.tour-modal:focus,
+.tour-modal:focus-visible {
+  outline: none;
+}
+
+.tour-modal-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.tour-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px 24px;
+  overflow: auto;
+  will-change: scroll-position;
+}
+
+@media (max-width: 900px) {
+  .tour-modal {
+    width: calc(100% - 2 * var(--tour-edge));
+  }
+}
+
+/* 2D 지도: 가운데 큰 판(지도가 화면을 거의 다 쓴다 — 뒤 3D 는 옅은 막으로 물린다), 지도는 판에 맞춰 비율 그대로 */
+.tour-modal-backdrop.fit {
+  padding: calc(var(--tour-bar-h) + var(--tour-edge) + 12px) 12px 12px;
+  background: rgb(29 34 39 / 30%);
+}
+
+.tour-modal.fit {
+  position: relative;
+  top: auto;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.tour-modal-body.fit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.tour-map2d {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto !important;
+  height: auto !important;
+  cursor: crosshair;
+}
+
+/* ── 차량 번호(캔버스 위 겹친 층 — 누르기는 캔버스로 통과) ── */
+.tour-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tour-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.tour-label.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ── 기기 목록 펼침(도구 막대 '기기') ───────────────── */
+.tour-search {
+  position: relative;
+}
+
+.tour-search-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -1px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  border: 1px solid var(--border-strong);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+}
+
+.tour-search-input {
+  width: calc(100% - 16px);
+  height: 30px;
+  margin: 8px;
+  font-size: 13px;
+}
+
+.tour-search-list {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-2);
+  list-style: none;
+  overflow: auto;
+  will-change: scroll-position;
+  /* 목록 끝에서 더 굴려도 페이지(3D 칸째)가 따라 굴러가지 않게 · 줄을 갈아 끼울 때 배치 · 그리기 계산이 목록 안에서 끝나게 */
+  overscroll-behavior: contain;
+  contain: content;
+}
+
+/* 한 줄 높이 · 목록 높이는 listWindow.ts ROW_H · VIEW_H 와 같게(보이는 줄만 그린다) */
+.tour-search-list li {
+  height: 30px;
+}
+
+.tour-search-list button {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: left;
+}
+
+/* 차량 색 견본(3D 차량 색 그대로) */
+.tour-search-list button i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+}
+
+.tour-search-list button:hover {
+  background: var(--surface-2);
+}
+
+.tour-search-list button:active {
+  background: var(--border-2);
+}
+
+.tour-search-list button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tour-search-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.tour-search-empty {
+  padding: 6px 10px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.tour-search-count {
+  margin: 0;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border-2);
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: right;
+}

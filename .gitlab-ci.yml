@@ -1,0 +1,61 @@
+# OPS-812 · verify job 하나(+ 생략 표시용 verify-skipped). CD(배포) job 은 없다.
+# dev/master 를 향한 MR 과 dev/master push 에서 같은 scripts/verify.sh 를 실행한다. 기능 브랜치 push 는 pipeline 을 만들지 않는다
+# (같은 변경이 push · MR 로 두 번 돌지 않게). 운영 안내는 docs/ci.md.
+# verify.sh 가 검사하는 경로가 바뀔 때만 verify 를 돌린다. docs 등만 바뀌면 verify 대신 verify-skipped 가 돈다.
+# pipeline 자체가 없으면 "Pipelines must succeed" 에서 MR 이 막히므로, 빈 pipeline 이 되지 않게 가벼운 job 을 남긴다.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master")
+    - if: $CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "master")
+
+stages:
+  - verify
+
+# verify.sh 1~4단계가 읽는 경로. 단계를 추가하면 여기도 함께 고친다.
+.verify_paths: &verify_paths
+  - .gitlab-ci.yml
+  - scripts/verify.sh
+  - backend/**/*
+  - frontend/**/*
+  - agent/**/*
+  - infra/**/*
+  - bench/scale/**/*
+  - bench/sim/**/*
+  - bench/agent/**/*
+  - bench/lb/**/*
+
+verify:
+  stage: verify
+  rules:
+    - changes: *verify_paths
+  # 같은 프로젝트의 verify 를 한 번에 하나만 실행한다. CI 스택이 고정 loopback 포트를 쓰기 때문이다. 겹치면 뒤 job 이 기다린다.
+  resource_group: verify
+  # tags 없음: runner 가 untagged job 을 받도록 설정돼 있어야 한다. 실제 runner tag 가 정해지면 여기에 `tags:` 를 추가한다.
+  timeout: 1h
+  variables:
+    VERIFY_LOG_DIR: $CI_PROJECT_DIR/verify-logs
+  script:
+    - bash scripts/verify.sh
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - backend/build/test-results/test/
+      - backend/build/test-results/kafkaClusterTest/
+      - backend/build/reports/tests/
+      - verify-logs/
+    reports:
+      junit:
+        - backend/build/test-results/test/*.xml
+        - backend/build/test-results/kafkaClusterTest/*.xml
+
+# 위 경로가 하나도 바뀌지 않은 pipeline(docs 등)에서만 돈다. 검사는 하지 않고 생략 사실만 남긴다.
+verify-skipped:
+  stage: verify
+  rules:
+    - changes: *verify_paths
+      when: never
+    - when: always
+  script:
+    - echo "verify 대상 경로 변경 없음 — verify.sh 를 생략한다."

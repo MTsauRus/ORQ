@@ -1,0 +1,51 @@
+# OPS-812 · verify(CI · 로컬 검사) 전용 override. 단독으로 쓰지 않고 compose.lb.yml 뒤에 붙인다. 호출자는 scripts/verify.sh 하나다.
+#
+#   docker compose --env-file infra/lb/lb.env.example -p oht-ci-<실행ID> \
+#     -f infra/compose.lb.yml -f infra/compose.ci.yml up -d --build --wait
+#
+# 바꾸는 것
+#   - 상태 마운트 전부(LB 캐시 · Kafka · ClickHouse 데이터/로그 · backend · agent DB/버퍼)를 이 project 전용 named volume 으로.
+#     개발용 data/scratch/OPS-804 와 oht-lb_clickhouse-data 를 읽거나 쓰지 않는다. OHT_LB_CLICKHOUSE_DATA 가 shell 에 있어도 무시된다.
+#     Compose 는 같은 컨테이너 target 의 volume 항목을 override 로 대체한다.
+#   - agent 의 /logs 입력만 ${OPS804_SCRATCH}/runs bind 로 둔다. smoke 가 거기에 합성 줄을 쓴다. 변수는 필수다.
+# 바꾸지 않는 것
+#   - 이미지 · 서비스 · healthcheck · 시작 순서. 호스트 포트 4개는 verify.sh 가 OHT_LB_*_PORT 환경변수로 넘긴다
+#     (ports 는 병합 때 추가되므로 override 파일로는 바꿀 수 없다).
+# 끝나면 verify.sh 의 trap 이 `down -v --remove-orphans --rmi local` 로 이 project 의 컨테이너 · volume · 빌드 이미지만 지운다.
+
+services:
+  lb:
+    volumes:
+      - lb-cache:/var/cache/nginx
+
+  kafka:
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  clickhouse:
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - clickhouse-log:/var/log/clickhouse-server
+
+  backend:
+    volumes:
+      - backend-state:/var/lib/oht-backend
+
+  agent:
+    volumes:
+      - type: bind
+        source: ${OPS804_SCRATCH:?scripts/verify.sh 가 실행별 절대 경로를 넘긴다}/runs
+        target: /logs
+        read_only: true
+        bind: { create_host_path: true }
+      - agent-db:/fluent-bit/db
+      - agent-buffer:/fluent-bit/buffer
+
+volumes:
+  lb-cache:
+  kafka-data:
+  clickhouse-data:
+  clickhouse-log:
+  backend-state:
+  agent-db:
+  agent-buffer:
